@@ -61,13 +61,19 @@ export function getReceiptUrl(token: string) {
     const origin = new URL(base)
     const isLocal = localHosts.has(origin.hostname)
     const isHttps = origin.protocol === 'https:'
-    const url = new URL(`/public/${encodeURIComponent(token)}`, origin).toString()
+    const url = new URL(`/r/${encodeURIComponent(token)}`, origin).toString()
     if (!isHttps && !isLocal) return { url: null, publicReady: false, reason: 'Customer receipt links must use HTTPS.' }
     if (isLocal) return { url, publicReady: false, reason: 'This is a local development link and will not work on a customer’s device.' }
     return { url, publicReady: true, reason: '' }
   } catch {
     return { url: null, publicReady: false, reason: 'VITE_APP_URL is not a valid app URL.' }
   }
+}
+
+export function generatePublicToken() {
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
 }
 
 export function formatWhatsappPhone(phone: string | null) {
@@ -82,21 +88,20 @@ export function formatWhatsappPhone(phone: string | null) {
   return digits.length >= 11 ? digits : ''
 }
 
-export function whatsapp(r: Receipt, publicUrl: string) {
+export function whatsapp(r: Receipt, publicUrl?: string | null) {
   const phone = formatWhatsappPhone(r.customer_phone)
-  return `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage(r, publicUrl))}`
+  const recipient = phone ? `/${phone}` : ''
+  return `https://wa.me${recipient}?text=${encodeURIComponent(whatsappMessage(r, publicUrl))}`
 }
 
-export function whatsappMessage(r: Receipt, publicUrl: string) {
+export function whatsappMessage(r: Receipt, publicUrl?: string | null) {
   return [
     `Hello ${r.customer_name},`,
     '',
     'Thank you for choosing Baiden Cleans.',
     '',
     `Your receipt ${r.receipt_number} is ready.`,
-    '',
-    'You can view and download your receipt using the link below:',
-    publicUrl,
+    ...(publicUrl ? ['', 'You can view and download your receipt using the link below:', publicUrl] : ['', 'I’ll send your receipt as a PDF in this chat.']),
     '',
     'We appreciate your business.',
     '',

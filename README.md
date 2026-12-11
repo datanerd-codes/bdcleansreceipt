@@ -28,13 +28,13 @@ Defaults are the contact details displayed on Baiden Cleans' public contact page
 
 ## Public receipt links and access
 
-Receipts are private by default. In receipt details, enable a customer link before sharing it; revoke access there any time. The random token has 192 bits of entropy, and the `get_public_receipt` RPC returns a single enabled receipt's printable fields without granting table access. WhatsApp opens a prefilled message/link and does not send it automatically. The owner should ensure the customer's phone is available to generate a direct `wa.me` recipient link.
+Receipts are private by default. In receipt details, enable a customer link before sharing it; revoke access there any time. Existing tokens are reused, and the database default creates unpredictable tokens. Customer links use `/r/<token>` and the `get_public_receipt` RPC returns only one enabled receipt's printable fields without granting table access. The owner can share the public link through WhatsApp or share a prepared PDF through the device share sheet. WhatsApp opens a prefilled message and does not send it automatically; if file sharing is unavailable, the PDF downloads and must be attached manually.
 
 ## Vercel deployment
 
 1. Push this repository to your Git provider and import it into Vercel. Framework preset: Vite; build command: `npm run build`; output directory: `dist`.
-2. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Vercel Project Settings → Environment Variables for Preview and Production.
-3. Add the deployed domain to Supabase Auth's Site URL and Redirect URLs. Deploy. `vercel.json` rewrites client routes to `index.html`.
+2. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_APP_URL=https://receipts.baidencleans.com` under Vercel Project Settings → Environment Variables for Production. Set `VITE_APP_URL` to the Preview URL separately if you want working preview links.
+3. Apply the pending SQL migrations to the existing Supabase project, including `202612110002_owner_table_grants.sql` and `202612110003_public_receipt_bundle.sql`, if they are not already applied. Add the deployed domain to Supabase Auth's Site URL and Redirect URLs. Deploy. `vercel.json` rewrites client routes to `index.html`.
 
 ## Data and product notes
 
