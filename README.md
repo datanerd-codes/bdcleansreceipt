@@ -1,6 +1,6 @@
 # Baiden Cleans Receipt Management
 
-Private owner-operated receipt manager built with React, Vite, TypeScript, Tailwind CSS, Supabase Auth/Postgres, Lucide, and jsPDF. It is a separate application; it does not modify the Baiden Cleans marketing site. There is no public signup, payment gateway, or application server.
+Private receipt manager for the Baiden Cleans owner and staff, built with React, Vite, TypeScript, Supabase Auth/Postgres, Lucide, and jsPDF. There is no public signup or payment gateway.
 
 ## Run locally
 
@@ -14,6 +14,12 @@ Without Supabase variables, the login page explains setup and the app does not s
 ## Supabase setup
 
 Inspect the existing project's schema and policies before applying the migration. The workspace had no Supabase project reference, URL, schema, or existing code, so no project has been created or altered. Review `supabase/migrations/202612110001_initial.sql`, then apply it to the intended existing project in the Supabase SQL editor (or use the Supabase CLI linked to that project). The migration creates the minimum tables, a non-recycling database sequence for receipt numbers, owner-only RLS, amount constraints, and a narrowly scoped public receipt RPC. Confirm the target schema does not already contain conflicting objects first.
+
+### Staff management
+
+Apply `supabase/migrations/202612110004_team_staff.sql` to the existing project after the earlier migrations. This extends `public.profiles` and `public.receipts` in place, preserves receipt history, and enables active staff to use the same receipt workspace while keeping Team & Staff and Settings owner-only. Staff invitations are created by the `manage-staff` Supabase Edge Function; the service-role key is only read inside the server function and must never be added to Vite variables.
+
+Deploy the function with `supabase functions deploy manage-staff`, then set the function secret `APP_URL` to the deployed app origin (for example `https://receipts.baidencleans.com`). Supabase Auth → URL Configuration must allow that origin and the `/accept-invite` redirect URL. The function uses Supabase's server-provided `SUPABASE_SERVICE_ROLE_KEY`. Staff receive an invitation email, choose their password on `/accept-invite`, and then sign in through the existing login page. Deactivation and removal update the profile status (RLS checks it on every request) and ban the Auth account; removal is soft so creator attribution remains on historical receipts.
 
 ### Provision the owner (admin only)
 
