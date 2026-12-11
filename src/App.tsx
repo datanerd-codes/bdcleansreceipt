@@ -10,9 +10,34 @@ type SessionUser={id:string;email?:string}
 const fallbackNav=[['Overview','/','grid'],['Create Receipt','/receipts/new','plus'],['All Receipts','/receipts','list'],['Team & Staff','/team','team'],['Settings','/settings','settings']]
 function Icon({name,size=18}:{name:string;size?:number}){const C:Record<string,any>={grid:LayoutDashboard,plus:FilePlus2,list:FileText,team:Users,settings:SettingsIcon};const I=C[name]||FileText;return <I size={size} strokeWidth={1.8}/>}
 function BrandIcon({settings,className=''}:{settings:BusinessSettings;className?:string}){return <img className={`brand-image ${className}`} src={settings.logo_url||'/brand/baiden-cleans-icon.svg'} alt="Baiden Cleans logo"/>}
+type AuthErrorKind = 'query-error' | 'no-profile' | 'inactive' | 'invited' | 'active'
+
+function classifyProfileError(error:any,data:any):AuthErrorKind{
+  if(error)return 'query-error'
+  if(!data)return 'no-profile'
+  if(data.status==='invited')return 'invited'
+  if(data.status==='active')return 'active'
+  return 'inactive'
+}
+
+function userFacingMessage(kind:AuthErrorKind,data:any|null,error:any|null):string{
+  switch(kind){
+    case 'query-error':
+      return 'Could not verify your account. The profile lookup failed — please contact the business owner.'
+    case 'no-profile':
+      return 'Your email signed in, but no Baiden Cleans profile is linked to this account. Contact the business owner to create your profile.'
+    case 'inactive':
+      return data ? 'This account is inactive. Contact the business owner to reactivate it.' : 'Your account is not active. Contact the business owner.'
+    case 'invited':
+      return 'Your staff invitation is awaiting acceptance. Complete the invitation setup to continue.'
+    default:
+      return ''
+  }
+}
+
 function App(){
  const [user,setUser]=useState<SessionUser|null>(null),[profile,setProfile]=useState<StaffProfile|null>(null),[boot,setBoot]=useState(true),[settings,setSettings]=useState<BusinessSettings>(blankSettings),[menu,setMenu]=useState(false),[authNotice,setAuthNotice]=useState('')
- useEffect(()=>{if(!configured){setBoot(false);return}let active=true;const accept=async(u:any)=>{if(!u){if(active){setUser(null);setProfile(null)}return}const{data,error}=await supabase.from('profiles').select('id,owner_id,email,role,full_name,phone,status,created_at,joined_at').eq('id',u.id).maybeSingle();if(!active)return;if(error){setUser(null);setProfile(null);setAuthNotice('Could not verify your account profile. Check the staff migration and permissions.');await supabase.auth.signOut();return}if(data&&data.status==='active'){setUser(u);setProfile(data as StaffProfile);setAuthNotice('')}else if(data&&data.status==='invited'){setUser(u);setProfile(data as StaffProfile);setAuthNotice('')}else{setUser(null);setProfile(null);setAuthNotice(data?'This account is inactive. Contact the business owner.':'Your email signed in, but it is not linked to a Baiden Cleans profile.');await supabase.auth.signOut()}};supabase.auth.getSession().then(async({data})=>{await accept(data.session?.user);if(active)setBoot(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{void accept(s?.user)});return()=>{active=false;subscription.unsubscribe()}},[])
+ useEffect(()=>{if(!configured){setBoot(false);return}let active=true;const accept=async(u:any)=>{if(!u){if(active){setUser(null);setProfile(null)}return}const{data,error}=await supabase.from('profiles').select('id,owner_id,email,role,full_name,phone,status,created_at,joined_at').eq('id',u.id).maybeSingle();if(!active)return;const kind=classifyProfileError(error,data);if(kind==='query-error'){setUser(null);setProfile(null);setAuthNotice(userFacingMessage(kind,null,error));console.error('[Auth] Profile lookup error:',error);return}if(kind==='active'){setUser(u);setProfile(data as StaffProfile);setAuthNotice('')}else if(kind==='invited'){setUser(u);setProfile(data as StaffProfile);setAuthNotice(userFacingMessage(kind,data,null))}else{setUser(null);setProfile(null);setAuthNotice(userFacingMessage(kind,data,null));if(kind!=='no-profile')await supabase.auth.signOut()}};supabase.auth.getSession().then(async({data})=>{await accept(data.session?.user);if(active)setBoot(false)});const{data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>{void accept(s?.user)});return()=>{active=false;subscription.unsubscribe()}},[])
  useEffect(()=>{if(!user)return;supabase.from('business_settings').select('*').maybeSingle().then(({data})=>{if(data)setSettings(data as BusinessSettings)})},[user])
  const logout=async()=>{await supabase.auth.signOut();setUser(null)}
  if(boot)return <div className="center-screen"><LoaderCircle className="spin"/></div>

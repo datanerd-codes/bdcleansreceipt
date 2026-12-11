@@ -40,10 +40,50 @@ Deno.serve(async (req) => {
       const appUrl = Deno.env.get('APP_URL')?.replace(/\/$/, '')
       if (!appUrl) return json({ error: 'Invitation email is not configured. Set APP_URL in the Supabase function secrets.' }, 500)
       const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, { data: { full_name }, redirectTo: `${appUrl}/accept-invite` })
-      if (inviteError || !invited.user) return json({ error: 'Could not invite this email. It may already have a Supabase account.' }, 409)
+      if (inviteError) {
+        // The email may already have a Supabase account. Look it up and, if no
+        // profile exists, create one so the owner can then activate it.
+        const { data: usersList } = await admin.auth.admin.listUsers()
+        const existingUser = usersList?.users.find(u => u.email?.toLowerCase() === email)
+        if (existingUser) {
+          const { error: profileError } = await admin.from('profiles').insert({
+            id: existingUser.id,
+            owner_id: actor.id,
+            email,
+            full_name,
+            phone: phone || null,
+            role: 'staff',
+            status: 'invited',
+          })
+          if (profileError) throw profileError
+          return json({ ok: true, note: 'Existing auth account linked to a new staff profile.' })
+        }
+        return json({ error: 'Could not invite this email. It may already have a Supabase account.' }, 409)
+      }
+      if (!invited.user) return json({ error: 'Could not invite this email.' }, 409)
       const { error: profileError } = await admin.from('profiles').insert({ id: invited.user.id, owner_id: actor.id, email, full_name, phone: phone || null, role: 'staff', status: 'invited' })
       if (profileError) { await admin.auth.admin.deleteUser(invited.user.id); throw profileError }
       return json({ ok: true })
+    }
+    if (action === 'repair-profile') {
+      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
+      const { data: existing } = await admin.from('profiles').select('id').eq('owner_id', actor.id).ilike('email', email).maybeSingle()
+      if (existing) return json({ error: 'A team profile already uses this email.' }, 409)
+      const { data: usersList } = await admin.auth.admin.listUsers()
+      const existingUser = usersList?.users.find(u => u.email?.toLowerCase() === email)
+      if (!existingUser) return json({ error: 'No Supabase account found for this email.' }, 404)
+      const { error: profileError } = await admin.from('profiles').insert({
+        id: existingUser.id,
+        owner_id: actor.id,
+        email,
+        full_name: existingUser.user_metadata?.full_name || email,
+        phone: null,
+        role: 'staff',
+        status: 'invited',
+      })
+      if (profileError) throw profileError
+      return json({ ok: true, note: 'Profile created for existing auth account.' })
     }
     const { data: target } = await admin.from('profiles').select('id,status,role').eq('id', staffId).eq('owner_id', actor.id).maybeSingle()
     if (!target || target.role !== 'staff') return json({ error: 'Staff profile not found.' }, 404)
