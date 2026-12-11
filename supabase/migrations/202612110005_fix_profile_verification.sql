@@ -93,7 +93,152 @@ create policy "owner updates own settings" on public.business_settings
   using (id = auth.uid() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner' and p.status = 'active'))
   with check (id = auth.uid() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner' and p.status = 'active'));
 
--- Receipts policies (re-create cleanly)
+-- 5. Ensure receipts columns exist (idempotent)
+--    Must come BEFORE any policy/trigger that references created_by
+alter table public.receipts
+  add column if not exists created_by uuid references auth.users(id) on delete set null,
+  add column if not exists created_by_name text;
+
+-- Backfill existing receipts with the owner as creator (if not already set)
+update public.receipts r
+set created_by = p.id,
+    created_by_name = coalesce(nullif(p.full_name,''), p.email, 'Business owner')
+from public.profiles p
+where p.role = 'owner'
+  and r.created_by is null;
+
+create index if not exists receipts_created_by_idx on public.receipts(created_by);
+
+-- 6. Ensure helper function can_access_receipt exists
+--    Must exist BEFORE receipts policies reference it
+create or replace function public.can_access_receipt(p_created_by uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles actor
+    where actor.id = auth.uid()
+      and actor.status = 'active'
+      and (
+        (actor.role = 'owner' and (
+          p_created_by is null
+          or p_created_by = actor.id
+          or exists (
+            select 1 from public.profiles creator
+            where creator.id = p_created_by
+              and creator.owner_id = actor.id
+              and creator.role = 'staff'
+          )
+        ))
+        or
+        (actor.role = 'staff' and exists (
+          select 1 from public.profiles creator
+          where creator.id = p_created_by
+            and creator.owner_id = actor.owner_id
+            and creator.role in ('owner','staff')
+            and creator.status in ('active','inactive','removed')
+        ))
+      )
+  );
+$$;
+
+revoke all on function public.can_access_receipt(uuid) from public, anon;
+grant execute on function public.can_access_receipt(uuid) to authenticated;
+
+-- 7. Ensure helper function set_receipt_creator exists
+create or replace function public.set_receipt_creator()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_name text;
+begin
+  select coalesce(nullif(p.full_name,''), p.email, 'Business owner')
+    into v_name
+  from public.profiles p
+  where p.id = auth.uid()
+    and p.status = 'active'
+    and p.role in ('owner','staff');
+
+  if auth.uid() is null or v_name is null then
+    raise exception 'An active owner or staff profile is required to create receipts';
+  end if;
+
+  new.created_by := auth.uid();
+  new.created_by_name := v_name;
+  return new;
+end;
+$$;
+
+drop trigger if exists receipts_set_creator on public.receipts;
+create trigger receipts_set_creator
+before insert on public.receipts
+for each row execute function public.set_receipt_creator();
+
+-- 8. Re-enable RLS (idempotent)
+alter table public.profiles enable row level security;
+alter table public.business_settings enable row level security;
+alter table public.receipts enable row level security;
+
+-- 9. Profiles RLS policies: two clear, non-recursive policies
+drop policy if exists "owner can read own profile" on public.profiles;
+drop policy if exists "owner reads team profiles" on public.profiles;
+
+create policy "users read own profile" on public.profiles
+  for select to authenticated
+  using (id = auth.uid());
+
+create policy "active owners read team profiles" on public.profiles
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.profiles actor
+      where actor.id = auth.uid()
+        and actor.role = 'owner'
+        and actor.status = 'active'
+        and profiles.owner_id = actor.id
+    )
+  );
+
+-- 10. business_settings RLS policies
+drop policy if exists "active workspace reads settings" on public.business_settings;
+drop policy if exists "owner inserts own settings" on public.business_settings;
+drop policy if exists "owner updates own settings" on public.business_settings;
+
+create policy "active workspace reads settings" on public.business_settings
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.profiles actor
+      where actor.id = auth.uid()
+        and actor.status = 'active'
+        and (
+          (actor.role = 'owner' and actor.id = business_settings.id)
+          or (actor.role = 'staff' and actor.owner_id = business_settings.id)
+        )
+    )
+  );
+
+create policy "owner inserts own settings" on public.business_settings
+  for insert to authenticated
+  with check (
+    id = auth.uid()
+    and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner' and p.status = 'active')
+  );
+
+create policy "owner updates own settings" on public.business_settings
+  for update to authenticated
+  using (id = auth.uid() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner' and p.status = 'active'))
+  with check (id = auth.uid() and exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'owner' and p.status = 'active'));
+
+-- 11. receipts RLS policies
+--    Safe now: created_by column exists, can_access_receipt() exists
 drop policy if exists "active workspace reads receipts" on public.receipts;
 drop policy if exists "active workspace creates receipts" on public.receipts;
 drop policy if exists "active workspace shares receipts" on public.receipts;
@@ -130,46 +275,7 @@ grant update (is_public, public_token) on table public.receipts to authenticated
 revoke all on sequence public.receipt_number_seq from public, anon;
 grant usage on sequence public.receipt_number_seq to authenticated;
 
--- 9. Ensure receipts columns exist (idempotent)
-alter table public.receipts
-  add column if not exists created_by uuid references auth.users(id) on delete set null,
-  add column if not exists created_by_name text;
-
-create index if not exists receipts_created_by_idx on public.receipts(created_by);
-
--- 10. Recreate helper functions if missing
-create or replace function public.set_receipt_creator()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_name text;
-begin
-  select coalesce(nullif(p.full_name,''), p.email, 'Business owner')
-    into v_name
-  from public.profiles p
-  where p.id = auth.uid()
-    and p.status = 'active'
-    and p.role in ('owner','staff');
-
-  if auth.uid() is null or v_name is null then
-    raise exception 'An active owner or staff profile is required to create receipts';
-  end if;
-
-  new.created_by := auth.uid();
-  new.created_by_name := v_name;
-  return new;
-end;
-$$;
-
-drop trigger if exists receipts_set_creator on public.receipts;
-create trigger receipts_set_creator
-before insert on public.receipts
-for each row execute function public.set_receipt_creator();
-
--- 11. Owner provisioning note
+-- 12. Owner provisioning note
 -- If the business owner account exists in auth.users but has no profile,
 -- run the following in the Supabase SQL editor, substituting the owner's
 -- Auth UUID and actual email:
