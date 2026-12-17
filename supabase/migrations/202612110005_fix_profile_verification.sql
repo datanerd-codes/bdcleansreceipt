@@ -37,14 +37,36 @@ create unique index if not exists profiles_email_lower_idx
 create index if not exists profiles_owner_status_idx
   on public.profiles (owner_id, role, status);
 
--- 5. Re-enable RLS (idempotent)
+-- 5. SECURITY DEFINER helper so profiles RLS policies never query public.profiles directly
+create or replace function public.is_active_owner()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+    from public.profiles p
+    where p.id = auth.uid()
+      and p.role = 'owner'
+      and p.status = 'active'
+  );
+$$;
+
+revoke all on function public.is_active_owner() from public, anon;
+grant execute on function public.is_active_owner() to authenticated;
+
+-- 6. Re-enable RLS (idempotent)
 alter table public.profiles enable row level security;
 alter table public.business_settings enable row level security;
 alter table public.receipts enable row level security;
 
--- 6. Replace profiles RLS policies with two clear, non-recursive policies
+-- 7. Replace profiles RLS policies with two clear, non-recursive policies
 drop policy if exists "owner can read own profile" on public.profiles;
 drop policy if exists "owner reads team profiles" on public.profiles;
+drop policy if exists "users read own profile" on public.profiles;
+drop policy if exists "active owners read team profiles" on public.profiles;
 
 create policy "users read own profile" on public.profiles
   for select to authenticated
@@ -52,15 +74,7 @@ create policy "users read own profile" on public.profiles
 
 create policy "active owners read team profiles" on public.profiles
   for select to authenticated
-  using (
-    exists (
-      select 1 from public.profiles actor
-      where actor.id = auth.uid()
-        and actor.role = 'owner'
-        and actor.status = 'active'
-        and profiles.owner_id = actor.id
-    )
-  );
+  using (public.is_active_owner() and owner_id = auth.uid());
 
 -- 7. Refresh business_settings and receipts policies (idempotent re-creation)
 drop policy if exists "active workspace reads settings" on public.business_settings;
@@ -189,6 +203,8 @@ alter table public.receipts enable row level security;
 -- 9. Profiles RLS policies: two clear, non-recursive policies
 drop policy if exists "owner can read own profile" on public.profiles;
 drop policy if exists "owner reads team profiles" on public.profiles;
+drop policy if exists "users read own profile" on public.profiles;
+drop policy if exists "active owners read team profiles" on public.profiles;
 
 create policy "users read own profile" on public.profiles
   for select to authenticated
@@ -196,15 +212,7 @@ create policy "users read own profile" on public.profiles
 
 create policy "active owners read team profiles" on public.profiles
   for select to authenticated
-  using (
-    exists (
-      select 1 from public.profiles actor
-      where actor.id = auth.uid()
-        and actor.role = 'owner'
-        and actor.status = 'active'
-        and profiles.owner_id = actor.id
-    )
-  );
+  using (public.is_active_owner() and owner_id = auth.uid());
 
 -- 10. business_settings RLS policies
 drop policy if exists "active workspace reads settings" on public.business_settings;
@@ -309,22 +317,26 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_row record;
+  v_row public.profiles%rowtype;
 begin
+  if auth.uid() is null then
+    raise exception 'Authentication required';
+  end if;
+
   -- Return existing profile if one exists
-  if exists (select 1 from public.profiles where id = auth.uid()) then
+  if exists (select 1 from public.profiles p where p.id = auth.uid()) then
     return query
-    select id, owner_id, email, role, full_name, phone, status, created_at, joined_at
-    from public.profiles
-    where id = auth.uid();
+    select p.id, p.owner_id, p.email, p.role, p.full_name, p.phone, p.status, p.created_at, p.joined_at
+    from public.profiles p
+    where p.id = auth.uid();
     return;
   end if;
 
   -- No profile: create a staff profile with invited status.
   -- owner_id defaults to the user's own id (self-owned) until the owner assigns them.
-  insert into public.profiles (id, owner_id, email, role, full_name, phone, status, joined_at)
+  insert into public.profiles as p (id, owner_id, email, role, full_name, phone, status, joined_at)
   values (auth.uid(), auth.uid(), p_email, 'staff', nullif(p_email, ''), null, 'invited', now())
-  returning id, owner_id, email, role, full_name, phone, status, created_at, joined_at
+  returning p.*
   into v_row;
 
   return query

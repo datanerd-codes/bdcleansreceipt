@@ -1,5 +1,6 @@
 export type Receipt = {
   id: string
+  organisation_id?: string | null
   receipt_number: string
   customer_name: string
   customer_phone: string | null
@@ -24,7 +25,9 @@ export type Receipt = {
 }
 
 export type Settings = {
+  organisation_id?: string | null
   business_name: string
+  organisation_type?: string | null
   logo_url: string | null
   phone: string | null
   email: string | null
@@ -35,14 +38,39 @@ export type Settings = {
 }
 
 export const blankSettings: Settings = {
-  business_name: 'Baiden Cleans',
+  business_name: '',
+  organisation_type: 'Professional Services',
   logo_url: null,
-  phone: '+233 25 603 7333',
-  email: 'contact@baidencleans.com',
-  address: 'Father Odai Kwabina Street, Accra, Ghana',
-  website: 'www.baidencleans.com',
-  footer_message: 'Thank you for choosing Baiden Cleans. We appreciate your trust in our services.',
+  phone: null,
+  email: null,
+  address: null,
+  website: null,
+  footer_message: 'Thank you for your business.',
   currency: 'GHS',
+}
+
+export function isBaidenCleansSettings(s: Partial<Settings>) {
+  return (s.business_name || '').trim().toLowerCase() === 'baiden cleans'
+}
+
+export function resolveOrgTagline(s: Partial<Settings>) {
+  if (s.organisation_type && s.organisation_type.trim()) return s.organisation_type.trim()
+  if (isBaidenCleansSettings(s)) return 'Professional Cleaning Services'
+  return 'Official Business Receipt'
+}
+
+export function resolveOrgMonogramSvg(name: string) {
+  const words = (name || 'SR').trim().split(/\s+/).filter(Boolean)
+  const initials = words.length >= 2
+    ? `${words[0][0]}${words[1][0]}`.toUpperCase()
+    : (words[0] || 'SR').slice(0, 2).toUpperCase()
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><rect width="120" height="120" rx="24" fill="#0F172A"/><text x="60" y="72" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#FFFFFF">${initials}</text></svg>`
+}
+
+export function resolveOrgLogoSrc(s: Partial<Settings>) {
+  if (s.logo_url && s.logo_url.trim()) return s.logo_url.trim()
+  if (isBaidenCleansSettings(s)) return '/brand/baiden-cleans-icon.svg'
+  return `data:image/svg+xml;utf8,${encodeURIComponent(resolveOrgMonogramSvg(s.business_name || 'SR'))}`
 }
 
 export const formatGhsNumber = (value: number) =>
@@ -56,7 +84,7 @@ const localHosts = new Set(['localhost', '127.0.0.1', '::1'])
 export function getReceiptUrl(token: string) {
   const configured = import.meta.env.VITE_APP_URL?.trim()
   const isDev = import.meta.env.DEV
-  const base = configured || (isDev ? window.location.origin : '')
+  const base = configured || (isDev ? window.location.origin : window.location.origin)
   if (!base) return { url: null, publicReady: false, reason: 'Set VITE_APP_URL to the deployed HTTPS app address to create customer links.' }
 
   try {
@@ -90,38 +118,40 @@ export function formatWhatsappPhone(phone: string | null) {
   return digits.length >= 11 ? digits : ''
 }
 
-export function whatsapp(r: Receipt, publicUrl?: string | null) {
+export function whatsapp(r: Receipt, publicUrl?: string | null, settings?: Partial<Settings>) {
   const phone = formatWhatsappPhone(r.customer_phone)
   const recipient = phone ? `/${phone}` : ''
-  return `https://wa.me${recipient}?text=${encodeURIComponent(whatsappMessage(r, publicUrl))}`
+  return `https://wa.me${recipient}?text=${encodeURIComponent(whatsappMessage(r, publicUrl, settings))}`
 }
 
-export function whatsappMessage(r: Receipt, publicUrl?: string | null) {
+export function whatsappMessage(r: Receipt, publicUrl?: string | null, settings?: Partial<Settings>) {
+  const businessName = settings?.business_name?.trim() || 'Swift Receipt'
+  const tagline = resolveOrgTagline(settings || {})
   return [
     `Hello ${r.customer_name},`,
     '',
-    'Thank you for choosing Baiden Cleans.',
+    `Thank you for choosing ${businessName}.`,
     '',
     `Your receipt ${r.receipt_number} is ready.`,
     ...(publicUrl ? ['', 'You can view and download your receipt using the link below:', publicUrl] : ['', 'I’ll send your receipt as a PDF in this chat.']),
     '',
     'We appreciate your business.',
     '',
-    'BAIDEN CLEANS',
-    'Professional Cleaning Services',
+    businessName.toUpperCase(),
+    tagline,
   ].join('\n')
 }
 
 type LogoPng = { data: string; width: number; height: number }
 
-async function renderImageToPng(source: string, targetPixels = 600): Promise<LogoPng> {
+async function renderSvgToPng(source: string, targetPixels = 600): Promise<LogoPng> {
   const image = new Image()
   image.crossOrigin = 'anonymous'
   const objectUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve()
-      image.onerror = () => reject(new Error('Could not load the Baiden Cleans logo.'))
+      image.onerror = () => reject(new Error('Could not load the business logo.'))
       image.src = objectUrl
     })
     const ratio = image.naturalWidth / image.naturalHeight || 1
@@ -146,12 +176,13 @@ async function fetchSvg(path: string) {
   return response.text()
 }
 
-async function loadLogo(settings: Settings) {
+async function loadLogo(settings: Settings): Promise<{ logo: LogoPng; svgSource: string | null }> {
   if (settings.logo_url) {
     try {
       const response = await fetch(settings.logo_url, { mode: 'cors' })
       if (response.ok && response.headers.get('content-type')?.includes('svg')) {
-        return renderImageToPng(await response.text())
+        const svgText = await response.text()
+        return { logo: await renderSvgToPng(svgText), svgSource: svgText }
       }
       if (response.ok) {
         const image = new Image()
@@ -172,22 +203,28 @@ async function loadLogo(settings: Settings) {
           const context = canvas.getContext('2d')
           if (!context) throw new Error('Could not prepare the business logo.')
           context.drawImage(image, 0, 0, width, height)
-          return { data: canvas.toDataURL('image/png'), width, height }
+          return { logo: { data: canvas.toDataURL('image/png'), width, height }, svgSource: null }
         } finally {
           URL.revokeObjectURL(objectUrl)
         }
       }
     } catch {
-      // A cross-origin or unsupported custom logo falls back to the original
-      // high-quality brand SVG, never to a screenshot or a stretched bitmap.
+      // Fall back to org default SVG cleanly.
     }
   }
-  return renderImageToPng(await fetchSvg('/brand/baiden-cleans-icon.svg'))
+
+  if (isBaidenCleansSettings(settings)) {
+    const svg = await fetchSvg('/brand/baiden-cleans-icon.svg')
+    return { logo: await renderSvgToPng(svg), svgSource: svg }
+  }
+
+  const monogram = resolveOrgMonogramSvg(settings.business_name || 'SR')
+  return { logo: await renderSvgToPng(monogram), svgSource: monogram }
 }
 
 async function renderCediGlyph() {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150"><text x="4" y="126" font-family="Arial Unicode MS, Noto Sans, Arial, sans-serif" font-size="132" fill="#25354b">₵</text></svg>`
-  return renderImageToPng(svg, 150)
+  return renderSvgToPng(svg, 150)
 }
 
 function addCediAmount(doc: any, value: number, right: number, y: number, glyph: string, fontSize = 10) {
@@ -205,12 +242,18 @@ function addCediAmount(doc: any, value: number, right: number, y: number, glyph:
 }
 
 export async function createReceiptPdfFile(r: Receipt, s: Settings) {
-  const [{ jsPDF }, logo, watermark, cedi] = await Promise.all([
+  const businessName = s.business_name?.trim() || 'Swift Receipt'
+  const tagline = resolveOrgTagline(s)
+  const [{ jsPDF }, { logo, svgSource }, cedi] = await Promise.all([
     import('jspdf'),
     loadLogo(s),
-    fetchSvg('/brand/baiden-cleans-icon.svg').then((svg) => renderImageToPng(svg.replace('<svg ', '<svg opacity="0.055" '), 420)),
     renderCediGlyph(),
   ])
+
+  const watermark = svgSource
+    ? await renderSvgToPng(svgSource.replace('<svg ', '<svg opacity="0.055" '), 420)
+    : null
+
   const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true })
   const pageWidth = 210
   const pageHeight = 297
@@ -222,15 +265,15 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
   const drawPageHeader = (continued = false) => {
     doc.setFillColor(255, 255, 255)
     doc.rect(0, 0, pageWidth, pageHeight, 'F')
-    doc.addImage(logo.data, 'PNG', left, 8, 13 * logo.width / logo.height, 13, 'baiden-cleans-logo', 'FAST')
+    doc.addImage(logo.data, 'PNG', left, 8, 13 * logo.width / logo.height, 13, 'org-logo', 'FAST')
     doc.setTextColor(45, 55, 72)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(14)
-    doc.text(s.business_name || 'Baiden Cleans', left + 17, 14)
+    doc.text(businessName, left + 17, 14)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(8)
     doc.setTextColor(104, 116, 135)
-    doc.text('Professional Cleaning Services', left + 17, 19)
+    doc.text(tagline, left + 17, 19)
 
     const contactLines = [s.phone, s.email, s.address, s.website].filter((value): value is string => Boolean(value?.trim()))
     doc.setFontSize(6.6)
@@ -261,9 +304,9 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
     doc.setDrawColor(220, 226, 235)
     doc.line(left, 53, right, 53)
 
-    // Reserve a quiet right-hand rail so the subtle mark never sits behind
-    // customer data, amounts, dates or notes.
-    doc.addImage(watermark.data, 'PNG', 181, 116, 10, 10 * watermark.height / watermark.width, 'baiden-cleans-watermark', 'FAST')
+    if (watermark) {
+      doc.addImage(watermark.data, 'PNG', 181, 116, 10, 10 * watermark.height / watermark.width, 'org-watermark', 'FAST')
+    }
   }
 
   const drawFooter = () => {
@@ -273,7 +316,7 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
     doc.setTextColor(118, 130, 148)
-    doc.text(`${s.business_name || 'Baiden Cleans'} · Professional Cleaning Services`, left, 288)
+    doc.text(`${businessName} · ${tagline}`, left, 288)
     doc.text(`Page ${page}`, right, 288, { align: 'right' })
   }
 
@@ -384,7 +427,8 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
 
   drawFooter()
   const blob = doc.output('blob') as Blob
-  return new File([blob], `Baiden-Cleans-${r.receipt_number}.pdf`, { type: 'application/pdf' })
+  const safePrefix = businessName.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'Swift-Receipt'
+  return new File([blob], `${safePrefix}-${r.receipt_number}.pdf`, { type: 'application/pdf' })
 }
 
 export function downloadReceiptPdf(file: File) {

@@ -1,51 +1,61 @@
-# Baiden Cleans Receipt Management
+# Swift Receipt
 
-Private receipt manager for the Baiden Cleans owner and staff, built with React, Vite, TypeScript, Supabase Auth/Postgres, Lucide, and jsPDF. There is no public signup or payment gateway.
+**Swift Receipt** is a multi-organisation receipt management SaaS platform built with React, Vite, TypeScript, Tailwind CSS, Supabase Auth/Postgres/Edge Functions, Lucide, and jsPDF, deployable directly on Vercel.
+
+Each registered business operates inside its own isolated workspace with independent receipt numbering, settings, staff access, PDF generation, and verified public receipt links. Baiden Cleans is preserved as the platform’s first organisation with its existing logo, business details, staff, and receipt records intact.
 
 ## Run locally
 
 1. Install Node.js 20 or newer.
 2. Run `npm install`.
-3. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the existing Supabase project's API settings. These are the public project URL and anon/publishable key; never use a service-role key in this app.
-4. Run `npm run dev` to start Vite.
+3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from your Supabase project’s API settings. Never place a `service_role` key in Vite environment variables.
+4. Run `npm run dev`.
 
-Without Supabase variables, the login page explains setup and the app does not simulate successful writes.
+## Supabase setup & migrations
 
-## Supabase setup
+1. Review and apply the SQL migrations in `supabase/migrations/` in chronological order in the Supabase SQL Editor (or via `supabase db push`), ending with:
+   - `supabase/migrations/202612110006_fix_profiles_rls_recursion.sql`
+   - `supabase/migrations/202612160001_swift_receipt_platform.sql`
+2. Applying `202612160001_swift_receipt_platform.sql` preserves any existing Baiden Cleans owner, staff, `business_settings`, receipts, and `BC-YYYY-NNNN` numbering sequence under the first `organisations` record (`slug = 'baiden-cleans'`), while enabling multi-organisation workspaces and platform administration.
 
-Inspect the existing project's schema and policies before applying the migration. The workspace had no Supabase project reference, URL, schema, or existing code, so no project has been created or altered. Review `supabase/migrations/202612110001_initial.sql`, then apply it to the intended existing project in the Supabase SQL editor (or use the Supabase CLI linked to that project). The migration creates the minimum tables, a non-recycling database sequence for receipt numbers, owner-only RLS, amount constraints, and a narrowly scoped public receipt RPC. Confirm the target schema does not already contain conflicting objects first.
+## Deploy Supabase Edge Functions
 
-### Staff management
+Deploy both server functions:
 
-Apply `supabase/migrations/202612110004_team_staff.sql` to the existing project after the earlier migrations. This extends `public.profiles` and `public.receipts` in place, preserves receipt history, and enables active staff to use the same receipt workspace while keeping Team & Staff and Settings owner-only. Staff invitations are created by the `manage-staff` Supabase Edge Function; the service-role key is only read inside the server function and must never be added to Vite variables.
+```bash
+supabase functions deploy manage-staff
+supabase functions deploy platform-admin
+```
 
-Deploy the function with `supabase functions deploy manage-staff`, then set the function secret `APP_URL` to the deployed app origin (for example `https://receipts.baidencleans.com`). Supabase Auth → URL Configuration must allow that origin and the `/accept-invite` redirect URL. The function uses Supabase's server-provided `SUPABASE_SERVICE_ROLE_KEY`. Staff receive an invitation email, choose their password on `/accept-invite`, and then sign in through the existing login page. Deactivation and removal update the profile status (RLS checks it on every request) and ban the Auth account; removal is soft so creator attribution remains on historical receipts.
+Set required Edge Function secrets:
 
-### Provision the owner (admin only)
+```bash
+supabase secrets set APP_URL="https://your-production-domain.vercel.app"
+supabase secrets set INITIAL_SUPER_ADMIN_EMAIL="your-super-admin@example.com"
+```
 
-1. In Supabase Authentication, create the owner's user with email/password. Keep public signups disabled in the Auth settings.
-2. Copy the new Auth user's UUID. In the Supabase SQL editor, run the two documented insert statements at the bottom of the migration with that UUID and the owner's actual email.
-3. Sign in at `/login`. There is deliberately no registration UI. Only the first profile with the `owner` role can be inserted due to the singleton owner index; do not add other owner profiles.
-4. Password recovery uses Supabase's reset email. Configure the production and local redirect URLs in Supabase Auth URL configuration.
+## Configure the initial Super Admin
 
-### Business details
+The Super Admin email is never hardcoded in frontend code. Choose either method:
 
-Defaults are the contact details displayed on Baiden Cleans' public contact page: +233 25 603 7333, contact@baidencleans.com, Father Odai Kwabina Street, Accra, Ghana, and www.baidencleans.com. Review these in Settings before issuing receipts. The current official icon and white wordmark are stored locally in `public/brand/`; Settings can point to another hosted logo if the owner supplies one. See [BAIDEN_CLEANS_BRAND_GUIDE.md](./BAIDEN_CLEANS_BRAND_GUIDE.md) for sources, colors, typography, and usage notes. Verify contact details with the owner before customer-facing use.
+1. **Automatic server-side bootstrap (recommended):**
+   - Set `INITIAL_SUPER_ADMIN_EMAIL` in Supabase Edge Function secrets (above).
+   - Register or sign in with that verified email address in Swift Receipt; `platform-admin` automatically appoints that account as the primary Super Admin if no primary Super Admin exists yet.
+2. **SQL Editor provisioning:**
+   - Ensure the user exists in Supabase **Authentication → Users**.
+   - Run in the Supabase SQL Editor:
+     ```sql
+     select public.provision_super_admin('your-super-admin@example.com');
+     ```
 
-## Public receipt links and access
-
-Receipts are private by default. In receipt details, enable a customer link before sharing it; revoke access there any time. Existing tokens are reused, and the database default creates unpredictable tokens. Customer links use `/r/<token>` and the `get_public_receipt` RPC returns only one enabled receipt's printable fields without granting table access. The owner can share the public link through WhatsApp or share a prepared PDF through the device share sheet. WhatsApp opens a prefilled message and does not send it automatically; if file sharing is unavailable, the PDF downloads and must be attached manually.
+Once signed in as Super Admin, navigate to `/platform-admin` (or sign in directly to be routed there) to view platform overview metrics, suspend/reactivate organisations, appoint or revoke Platform Admins by registered email, inspect users and analytics, and review immutable activity logs.
 
 ## Vercel deployment
 
-1. Push this repository to your Git provider and import it into Vercel. Framework preset: Vite; build command: `npm run build`; output directory: `dist`.
-2. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_APP_URL=https://receipts.baidencleans.com` under Vercel Project Settings → Environment Variables for Production. Set `VITE_APP_URL` to the Preview URL separately if you want working preview links.
-3. Apply the pending SQL migrations to the existing Supabase project, including `202612110002_owner_table_grants.sql` and `202612110003_public_receipt_bundle.sql`, if they are not already applied. Add the deployed domain to Supabase Auth's Site URL and Redirect URLs. Deploy. `vercel.json` rewrites client routes to `index.html`.
-
-## Data and product notes
-
-- Receipt numbers are generated by a PostgreSQL sequence in a before-insert trigger, so concurrent creates cannot duplicate numbers and deleted numbers are not reused.
-- Payment status and outstanding amount are generated at database level; overpayment is rejected.
-- There is no silent receipt edit interface; the issued receipt stays immutable in this UI. Database updates exist for public-link revocation. Corrections require an owner-controlled database correction workflow and should preserve an audit trail.
-- The app requires network access to Supabase for authentication and persistence. PDF generation happens in the browser.
-# bdcleansreceipt
+1. Import this repository into Vercel (Framework: Vite, Build Command: `npm run build`, Output Directory: `dist`).
+2. Configure Environment Variables in Vercel Project Settings:
+   - `VITE_SUPABASE_URL`
+   - `VITE_SUPABASE_ANON_KEY`
+   - `VITE_APP_URL` (your deployed `https://...` origin for customer receipt links)
+3. Add your Vercel domain and `/login`, `/register`, `/accept-invite` to **Supabase Auth → URL Configuration** (`Site URL` and `Redirect URLs`).
+4. Deploy (`vercel.json` handles SPA route fallbacks).
