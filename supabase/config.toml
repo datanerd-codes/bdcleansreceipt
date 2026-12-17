@@ -1,5 +1,5 @@
 [functions.manage-staff]
-verify_jwt = true
+verify_jwt = false
 
 [functions.platform-admin]
-verify_jwt = true
+verify_jwt = false

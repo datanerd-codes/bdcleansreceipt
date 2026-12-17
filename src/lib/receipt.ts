@@ -35,6 +35,9 @@ export type Settings = {
   website: string | null
   footer_message: string
   currency: string
+  signature_url?: string | null
+  signatory_name?: string | null
+  signatory_title?: string | null
 }
 
 export const blankSettings: Settings = {
@@ -47,6 +50,9 @@ export const blankSettings: Settings = {
   website: null,
   footer_message: 'Thank you for your business.',
   currency: 'GHS',
+  signature_url: null,
+  signatory_name: null,
+  signatory_title: null,
 }
 
 export function isBaidenCleansSettings(s: Partial<Settings>) {
@@ -64,13 +70,45 @@ export function resolveOrgMonogramSvg(name: string) {
   const initials = words.length >= 2
     ? `${words[0][0]}${words[1][0]}`.toUpperCase()
     : (words[0] || 'SR').slice(0, 2).toUpperCase()
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><rect width="120" height="120" rx="24" fill="#0F172A"/><text x="60" y="72" text-anchor="middle" font-family="Arial, sans-serif" font-size="44" font-weight="700" fill="#FFFFFF">${initials}</text></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="none"><rect width="120" height="120" rx="24" fill="#0B1220"/><text x="60" y="72" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="44" font-weight="700" fill="#FFFFFF">${initials}</text></svg>`
 }
 
 export function resolveOrgLogoSrc(s: Partial<Settings>) {
   if (s.logo_url && s.logo_url.trim()) return s.logo_url.trim()
   if (isBaidenCleansSettings(s)) return '/brand/baiden-cleans-icon.svg'
   return `data:image/svg+xml;utf8,${encodeURIComponent(resolveOrgMonogramSvg(s.business_name || 'SR'))}`
+}
+
+export async function optimizeUploadedImage(
+  file: File,
+  maxWidth = 480,
+  maxHeight = 240
+): Promise<string> {
+  if (file.size > 2_500_000) {
+    throw new Error('Please choose an image smaller than 2.5 MB.')
+  }
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const img = new Image()
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve()
+      img.onerror = () => reject(new Error('Could not read the selected image file.'))
+      img.src = objectUrl
+    })
+    const ratio = Math.min(maxWidth / (img.naturalWidth || 1), maxHeight / (img.naturalHeight || 1), 1)
+    const w = Math.max(1, Math.round((img.naturalWidth || maxWidth) * ratio))
+    const h = Math.max(1, Math.round((img.naturalHeight || maxHeight) * ratio))
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')
+    if (!ctx) throw new Error('Image processing is unavailable in this browser.')
+    ctx.clearRect(0, 0, w, h)
+    ctx.drawImage(img, 0, 0, w, h)
+    return canvas.toDataURL('image/png')
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
 }
 
 export const formatGhsNumber = (value: number) =>
@@ -142,16 +180,16 @@ export function whatsappMessage(r: Receipt, publicUrl?: string | null, settings?
   ].join('\n')
 }
 
-type LogoPng = { data: string; width: number; height: number }
+type ImagePng = { data: string; width: number; height: number }
 
-async function renderSvgToPng(source: string, targetPixels = 600): Promise<LogoPng> {
+async function renderSvgToPng(source: string, targetPixels = 600): Promise<ImagePng> {
   const image = new Image()
   image.crossOrigin = 'anonymous'
   const objectUrl = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
   try {
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve()
-      image.onerror = () => reject(new Error('Could not load the business logo.'))
+      image.onerror = () => reject(new Error('Could not load image asset.'))
       image.src = objectUrl
     })
     const ratio = image.naturalWidth / image.naturalHeight || 1
@@ -161,12 +199,51 @@ async function renderSvgToPng(source: string, targetPixels = 600): Promise<LogoP
     canvas.width = width
     canvas.height = height
     const context = canvas.getContext('2d')
-    if (!context) throw new Error('Could not prepare the receipt logo.')
+    if (!context) throw new Error('Could not prepare image asset.')
     context.clearRect(0, 0, width, height)
     context.drawImage(image, 0, 0, width, height)
     return { data: canvas.toDataURL('image/png'), width, height }
   } finally {
     URL.revokeObjectURL(objectUrl)
+  }
+}
+
+async function loadImageUrlAsPng(imageUrl: string): Promise<{ png: ImagePng; svgSource: string | null } | null> {
+  try {
+    if (imageUrl.startsWith('data:image/svg+xml')) {
+      const decoded = decodeURIComponent(imageUrl.split(',')[1] || '')
+      return { png: await renderSvgToPng(decoded), svgSource: decoded }
+    }
+    const response = await fetch(imageUrl, { mode: imageUrl.startsWith('data:') ? undefined : 'cors' })
+    if (!response.ok) return null
+    if (response.headers.get('content-type')?.includes('svg')) {
+      const svgText = await response.text()
+      return { png: await renderSvgToPng(svgText), svgSource: svgText }
+    }
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    const objectUrl = URL.createObjectURL(await response.blob())
+    try {
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve()
+        image.onerror = () => reject(new Error('Image load error'))
+        image.src = objectUrl
+      })
+      const ratio = image.naturalWidth / image.naturalHeight || 1
+      const width = ratio >= 1 ? 600 : Math.round(600 * ratio)
+      const height = ratio >= 1 ? Math.round(600 / ratio) : 600
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const context = canvas.getContext('2d')
+      if (!context) return null
+      context.drawImage(image, 0, 0, width, height)
+      return { png: { data: canvas.toDataURL('image/png'), width, height }, svgSource: null }
+    } finally {
+      URL.revokeObjectURL(objectUrl)
+    }
+  } catch {
+    return null
   }
 }
 
@@ -176,41 +253,10 @@ async function fetchSvg(path: string) {
   return response.text()
 }
 
-async function loadLogo(settings: Settings): Promise<{ logo: LogoPng; svgSource: string | null }> {
+async function loadLogo(settings: Settings): Promise<{ logo: ImagePng; svgSource: string | null }> {
   if (settings.logo_url) {
-    try {
-      const response = await fetch(settings.logo_url, { mode: 'cors' })
-      if (response.ok && response.headers.get('content-type')?.includes('svg')) {
-        const svgText = await response.text()
-        return { logo: await renderSvgToPng(svgText), svgSource: svgText }
-      }
-      if (response.ok) {
-        const image = new Image()
-        image.crossOrigin = 'anonymous'
-        const objectUrl = URL.createObjectURL(await response.blob())
-        try {
-          await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve()
-            image.onerror = () => reject(new Error('Could not load the business logo.'))
-            image.src = objectUrl
-          })
-          const ratio = image.naturalWidth / image.naturalHeight || 1
-          const width = ratio >= 1 ? 600 : Math.round(600 * ratio)
-          const height = ratio >= 1 ? Math.round(600 / ratio) : 600
-          const canvas = document.createElement('canvas')
-          canvas.width = width
-          canvas.height = height
-          const context = canvas.getContext('2d')
-          if (!context) throw new Error('Could not prepare the business logo.')
-          context.drawImage(image, 0, 0, width, height)
-          return { logo: { data: canvas.toDataURL('image/png'), width, height }, svgSource: null }
-        } finally {
-          URL.revokeObjectURL(objectUrl)
-        }
-      }
-    } catch {
-      // Fall back to org default SVG cleanly.
-    }
+    const loaded = await loadImageUrlAsPng(settings.logo_url)
+    if (loaded) return { logo: loaded.png, svgSource: loaded.svgSource }
   }
 
   if (isBaidenCleansSettings(settings)) {
@@ -223,7 +269,7 @@ async function loadLogo(settings: Settings): Promise<{ logo: LogoPng; svgSource:
 }
 
 async function renderCediGlyph() {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150"><text x="4" y="126" font-family="Arial Unicode MS, Noto Sans, Arial, sans-serif" font-size="132" fill="#25354b">₵</text></svg>`
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="150" viewBox="0 0 120 150"><text x="4" y="126" font-family="Arial Unicode MS, Noto Sans, Arial, sans-serif" font-size="132" fill="#0F172A">₵</text></svg>`
   return renderSvgToPng(svg, 150)
 }
 
@@ -244,80 +290,83 @@ function addCediAmount(doc: any, value: number, right: number, y: number, glyph:
 export async function createReceiptPdfFile(r: Receipt, s: Settings) {
   const businessName = s.business_name?.trim() || 'Swift Receipt'
   const tagline = resolveOrgTagline(s)
-  const [{ jsPDF }, { logo, svgSource }, cedi] = await Promise.all([
+  const [{ jsPDF }, { logo, svgSource }, signatureRes, cedi] = await Promise.all([
     import('jspdf'),
     loadLogo(s),
+    s.signature_url ? loadImageUrlAsPng(s.signature_url) : Promise.resolve(null),
     renderCediGlyph(),
   ])
 
   const watermark = svgSource
-    ? await renderSvgToPng(svgSource.replace('<svg ', '<svg opacity="0.055" '), 420)
+    ? await renderSvgToPng(svgSource.replace('<svg ', '<svg opacity="0.05" '), 420)
     : null
 
   const doc = new jsPDF({ format: 'a4', unit: 'mm', compress: true })
   const pageWidth = 210
   const pageHeight = 297
   const left = 18
-  const right = 176
+  const right = 180
   const contentWidth = right - left
   let page = 1
 
   const drawPageHeader = (continued = false) => {
     doc.setFillColor(255, 255, 255)
     doc.rect(0, 0, pageWidth, pageHeight, 'F')
-    doc.addImage(logo.data, 'PNG', left, 8, 13 * logo.width / logo.height, 13, 'org-logo', 'FAST')
-    doc.setTextColor(45, 55, 72)
+    const logoH = 13
+    const logoW = Math.min(28, logoH * (logo.width / logo.height))
+    doc.addImage(logo.data, 'PNG', left, 10, logoW, logoH, 'org-logo', 'FAST')
+    doc.setTextColor(15, 23, 42)
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(14)
-    doc.text(businessName, left + 17, 14)
+    doc.text(businessName, left + logoW + 4.5, 16)
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(104, 116, 135)
-    doc.text(tagline, left + 17, 19)
+    doc.setFontSize(8.2)
+    doc.setTextColor(100, 116, 139)
+    doc.text(tagline, left + logoW + 4.5, 21)
 
     const contactLines = [s.phone, s.email, s.address, s.website].filter((value): value is string => Boolean(value?.trim()))
-    doc.setFontSize(6.6)
-    doc.setTextColor(78, 91, 111)
-    let contactY = 8
+    doc.setFontSize(7)
+    doc.setTextColor(71, 85, 105)
+    let contactY = 10.5
     for (const contact of contactLines) {
-      const lines = doc.splitTextToSize(contact, 73)
+      const lines = doc.splitTextToSize(contact, 68)
       for (const line of lines) {
-        doc.text(line, 103, contactY)
-        contactY += 2.9
+        doc.text(line, right, contactY, { align: 'right' })
+        contactY += 3.1
       }
     }
-    doc.setDrawColor(220, 226, 235)
+    doc.setDrawColor(226, 232, 240)
     doc.setLineWidth(0.35)
-    doc.line(left, 34, right, 34)
+    doc.line(left, 35, right, 35)
 
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(20)
-    doc.setTextColor(45, 55, 72)
-    doc.text(continued ? 'RECEIPT · CONTINUED' : 'RECEIPT', left, 46)
+    doc.setTextColor(15, 23, 42)
+    doc.text(continued ? 'RECEIPT · CONTINUED' : 'RECEIPT', left, 47)
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10)
-    doc.text(r.receipt_number, right, 43, { align: 'right' })
+    doc.setFontSize(10.5)
+    doc.text(r.receipt_number, right, 44, { align: 'right' })
     doc.setFont('helvetica', 'normal')
-    doc.setFontSize(8)
-    doc.setTextColor(104, 116, 135)
-    doc.text(`Issued ${new Date(r.created_at).toLocaleDateString('en-GB')}`, right, 48, { align: 'right' })
-    doc.setDrawColor(220, 226, 235)
-    doc.line(left, 53, right, 53)
+    doc.setFontSize(8.2)
+    doc.setTextColor(100, 116, 139)
+    doc.text(`Issued ${new Date(r.created_at).toLocaleDateString('en-GB')}`, right, 49, { align: 'right' })
+    doc.setDrawColor(226, 232, 240)
+    doc.line(left, 54, right, 54)
 
     if (watermark) {
-      doc.addImage(watermark.data, 'PNG', 181, 116, 10, 10 * watermark.height / watermark.width, 'org-watermark', 'FAST')
+      doc.addImage(watermark.data, 'PNG', 184, 116, 10, 10 * watermark.height / watermark.width, 'org-watermark', 'FAST')
     }
   }
 
   const drawFooter = () => {
-    doc.setDrawColor(228, 232, 239)
+    doc.setDrawColor(226, 232, 240)
     doc.setLineWidth(0.3)
     doc.line(left, 282, right, 282)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
-    doc.setTextColor(118, 130, 148)
-    doc.text(`${businessName} · ${tagline}`, left, 288)
-    doc.text(`Page ${page}`, right, 288, { align: 'right' })
+    doc.setTextColor(100, 116, 139)
+    doc.text(`${businessName} · ${tagline}`, left, 287.5)
+    doc.text(`Page ${page}`, right, 287.5, { align: 'right' })
   }
 
   const nextPage = () => {
@@ -325,16 +374,16 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
     doc.addPage()
     page += 1
     drawPageHeader(true)
-    return 64
+    return 65
   }
 
   const addWrapped = (text: string, x: number, y: number, maxWidth: number, size = 9, style: 'normal' | 'bold' = 'normal') => {
     doc.setFont('helvetica', style)
     doc.setFontSize(size)
-    doc.setTextColor(58, 70, 89)
+    doc.setTextColor(51, 65, 85)
     const lines = doc.splitTextToSize(text || '—', maxWidth) as string[]
     for (const line of lines) {
-      if (y > 264) y = nextPage()
+      if (y > 260) y = nextPage()
       doc.text(line, x, y)
       y += size * 0.48
     }
@@ -344,7 +393,7 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
   const addSectionLabel = (title: string, x: number, y: number) => {
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)
-    doc.setTextColor(23, 70, 200)
+    doc.setTextColor(29, 78, 216)
     doc.text(title.toUpperCase(), x, y)
   }
 
@@ -352,27 +401,27 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
   const gap = 8
   const columnWidth = (contentWidth - gap) / 2
   const rightColumn = left + columnWidth + gap
-  addSectionLabel('Customer information', left, 64)
-  addSectionLabel('Service information', rightColumn, 64)
+  addSectionLabel('Customer information', left, 65)
+  addSectionLabel('Service & payment details', rightColumn, 65)
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(11)
-  doc.setTextColor(45, 55, 72)
-  const customerEnd = addWrapped(r.customer_name, left, 72, columnWidth, 11, 'bold') + 1
+  doc.setTextColor(15, 23, 42)
+  const customerEnd = addWrapped(r.customer_name, left, 73, columnWidth, 11, 'bold') + 1
   let customerY = customerEnd
   for (const value of [r.customer_phone, r.customer_email, r.customer_address]) {
     if (value) customerY = addWrapped(value, left, customerY, columnWidth, 8.5) + 0.5
   }
 
-  let serviceY = addWrapped(r.service_type, rightColumn, 72, columnWidth, 11, 'bold') + 1
+  let serviceY = addWrapped(r.service_type, rightColumn, 73, columnWidth, 11, 'bold') + 1
   serviceY = addWrapped(r.service_description, rightColumn, serviceY, columnWidth, 8.5) + 0.5
   if (r.service_location) serviceY = addWrapped(`Location: ${r.service_location}`, rightColumn, serviceY, columnWidth, 8.5) + 0.5
   if (r.service_date) serviceY = addWrapped(`Service date: ${new Date(`${r.service_date}T00:00:00`).toLocaleDateString('en-GB')}`, rightColumn, serviceY, columnWidth, 8.5)
 
-  let y = Math.max(customerY, serviceY) + 7
-  if (y > 250) y = nextPage()
-  doc.setDrawColor(228, 232, 239)
+  let y = Math.max(customerY, serviceY) + 8
+  if (y > 246) y = nextPage()
+  doc.setDrawColor(226, 232, 240)
   doc.line(left, y - 3, right, y - 3)
-  addSectionLabel('Payment summary', left, y + 4)
+  addSectionLabel('Financial summary', left, y + 4)
   y += 11
 
   const rows: [string, number | string, boolean][] = [
@@ -383,23 +432,23 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
     ['Payment status', r.payment_status, false],
   ]
   rows.forEach(([label, value, emphasized], index) => {
-    if (y > 257) y = nextPage() + 3
+    if (y > 255) y = nextPage() + 3
     if (emphasized) {
-      doc.setFillColor(244, 247, 253)
+      doc.setFillColor(241, 245, 249)
       doc.roundedRect(left, y - 6, contentWidth, 10, 1.5, 1.5, 'F')
     } else if (index % 2 === 0) {
-      doc.setFillColor(250, 251, 253)
+      doc.setFillColor(248, 250, 252)
       doc.rect(left, y - 5.5, contentWidth, 9, 'F')
     }
     doc.setFont('helvetica', emphasized ? 'bold' : 'normal')
     doc.setFontSize(emphasized ? 10 : 9)
-    doc.setTextColor(58, 70, 89)
+    doc.setTextColor(30, 41, 59)
     doc.text(label, left + 3, y)
     if (typeof value === 'number') addCediAmount(doc, value, right - 3, y, cedi.data, emphasized ? 10 : 9)
     else {
       doc.setFont('helvetica', emphasized ? 'bold' : 'normal')
       doc.setFontSize(emphasized ? 10 : 9)
-      doc.setTextColor(58, 70, 89)
+      doc.setTextColor(30, 41, 59)
       doc.text(value, right - 3, y, { align: 'right' })
     }
     y += 10
@@ -411,18 +460,46 @@ export async function createReceiptPdfFile(r: Receipt, s: Settings) {
   }
   if (r.additional_notes) {
     y += 4
-    if (y > 255) y = nextPage()
+    if (y > 250) y = nextPage()
     addSectionLabel('Additional notes', left, y)
     y += 7
     y = addWrapped(r.additional_notes, left, y, contentWidth, 8.5) + 3
   }
+
+  // Footer message + Authorised signature block
+  y += 6
+  if (y > 246) y = nextPage()
+  doc.setDrawColor(226, 232, 240)
+  doc.line(left, y, right, y)
+  y += 8
+
+  const sigLeft = right - 54
+  if (signatureRes?.png) {
+    const sigPng = signatureRes.png
+    const maxSigW = 44
+    const maxSigH = 14
+    const ratio = Math.min(maxSigW / sigPng.width, maxSigH / sigPng.height)
+    const sw = sigPng.width * ratio
+    const sh = sigPng.height * ratio
+    doc.addImage(sigPng.data, 'PNG', sigLeft + (54 - sw) / 2, y - 2, sw, sh, 'org-signature', 'FAST')
+  }
+
   if (s.footer_message) {
-    y += 4
-    if (y > 255) y = nextPage()
-    doc.setDrawColor(228, 232, 239)
-    doc.line(left, y, right, y)
-    y += 7
-    y = addWrapped(s.footer_message, left, y, contentWidth - 25, 8) + 2
+    addWrapped(s.footer_message, left, y + 3, contentWidth - 62, 8.2)
+  }
+
+  const sigLineY = y + 14
+  doc.setDrawColor(148, 163, 184)
+  doc.line(sigLeft, sigLineY, right, sigLineY)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(8)
+  doc.setTextColor(30, 41, 59)
+  doc.text(s.signatory_name?.trim() || 'Authorised Signatory', sigLeft + 27, sigLineY + 4.5, { align: 'center' })
+  if (s.signatory_title?.trim()) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.2)
+    doc.setTextColor(100, 116, 139)
+    doc.text(s.signatory_title.trim(), sigLeft + 27, sigLineY + 8.5, { align: 'center' })
   }
 
   drawFooter()

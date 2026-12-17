@@ -31,7 +31,19 @@ export type OrganisationRecord = {
 
 export async function manageStaff(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('manage-staff', { body })
-  if (error) throw new Error('Staff request failed. Check your connection and try again.')
+  if (error) {
+    let message = 'Staff request failed. Check your connection and try again.'
+    const ctx = (error as any)?.context
+    if (ctx && typeof ctx.clone === 'function') {
+      try {
+        const payload = await ctx.clone().json()
+        if (payload?.error) message = String(payload.error)
+      } catch {
+        // ignore parse failure
+      }
+    }
+    throw new Error(message)
+  }
   if (data?.error) throw new Error(data.error)
   return data
 }

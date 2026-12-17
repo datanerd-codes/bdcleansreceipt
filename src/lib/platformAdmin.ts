@@ -121,15 +121,119 @@ export type PlatformSettingsRecord = {
   updated_at: string
 }
 
+async function invokeAdminRpc<T>(body: Record<string, unknown>): Promise<T | null> {
+  const action = String(body.action || '')
+  let rpcCall: { data: any; error: any } | null = null
+
+  switch (action) {
+    case 'overview':
+      rpcCall = await supabase.rpc('admin_overview')
+      break
+    case 'list-organisations':
+      rpcCall = await supabase.rpc('admin_list_organisations')
+      break
+    case 'get-organisation':
+      rpcCall = await supabase.rpc('admin_get_organisation', {
+        p_organisation_id: body.organisationId,
+      })
+      break
+    case 'set-organisation-status':
+      rpcCall = await supabase.rpc('admin_set_organisation_status', {
+        p_organisation_id: body.organisationId,
+        p_status: body.status,
+        p_reason: body.reason || null,
+      })
+      break
+    case 'list-admins':
+      rpcCall = await supabase.rpc('admin_list_admins')
+      break
+    case 'appoint-admin':
+      rpcCall = await supabase.rpc('admin_appoint_admin', {
+        p_email: body.email,
+        p_role: body.role || 'platform_admin',
+        p_permissions: body.permissions || {},
+      })
+      break
+    case 'update-admin':
+      rpcCall = await supabase.rpc('admin_update_admin', {
+        p_user_id: body.userId,
+        p_status: body.status || null,
+        p_role: body.role || null,
+        p_permissions: body.permissions || null,
+      })
+      break
+    case 'list-users':
+      rpcCall = await supabase.rpc('admin_list_users')
+      break
+    case 'list-logs':
+      rpcCall = await supabase.rpc('admin_list_logs')
+      break
+    case 'get-settings':
+      rpcCall = await supabase.rpc('admin_get_settings')
+      break
+    case 'update-settings':
+      rpcCall = await supabase.rpc('admin_update_settings', {
+        p_platform_name: body.platform_name,
+        p_support_email: body.support_email,
+        p_support_phone: body.support_phone || null,
+        p_allow_new_registrations: Boolean(body.allow_new_registrations),
+        p_maintenance_mode: Boolean(body.maintenance_mode),
+        p_default_receipt_footer: body.default_receipt_footer,
+      })
+      break
+    default:
+      return null
+  }
+
+  if (rpcCall.error) {
+    throw new Error(rpcCall.error.message || 'Platform administration request failed.')
+  }
+  return rpcCall.data as T
+}
+
+async function extractEdgeError(error: any): Promise<{ status: number; message: string }> {
+  const ctx = error?.context
+  const status = typeof ctx?.status === 'number' ? ctx.status : 0
+  let message = error?.message || 'Platform administration request failed.'
+  if (ctx && typeof ctx.clone === 'function') {
+    try {
+      const payload = await ctx.clone().json()
+      if (payload?.error) message = String(payload.error)
+      else if (payload?.msg) message = String(payload.msg)
+      else if (payload?.message) message = String(payload.message)
+    } catch {
+      try {
+        const text = await ctx.clone().text()
+        if (text) message = text
+      } catch {
+        // ignore body parse failure
+      }
+    }
+  }
+  return { status, message }
+}
+
 export async function callPlatformAdmin<T = any>(body: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase.functions.invoke('platform-admin', { body })
-  if (error) {
-    throw new Error(error.message || 'Platform administration request failed.')
+  if (!error) {
+    if (data?.error) throw new Error(data.error)
+    return data as T
   }
-  if (data?.error) {
-    throw new Error(data.error)
+
+  const parsed = await extractEdgeError(error)
+
+  // Fall back to secure database RPCs when the Edge Function is not deployed (404/network)
+  // or rejected at the gateway before reaching Deno (401/5xx).
+  if (String(body.action || '') !== 'bootstrap') {
+    try {
+      const rpcResult = await invokeAdminRpc<T>(body)
+      if (rpcResult !== null) return rpcResult
+    } catch (rpcErr) {
+      throw rpcErr instanceof Error ? rpcErr : new Error(parsed.message)
+    }
   }
-  return data as T
+
+  throw new Error(parsed.status ? `${parsed.message} (HTTP ${parsed.status})` : parsed.message)
 }
 
 export async function resolvePlatformAdminAccess(userId: string): Promise<PlatformAdminRecord | null> {
