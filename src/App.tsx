@@ -522,85 +522,339 @@ function App() {
 function LandingPage() {
   return (
     <div className="landing-page">
-      <header className="landing-nav">
-        <Link to="/" className="landing-brand">
-          <SwiftLogo size={36} />
-          <div>
-            <b>Swift Receipt</b>
-            <small>RECEIPT MANAGEMENT PLATFORM</small>
+      <header className="landing-header">
+        <div className="landing-nav">
+          <Link to="/" className="landing-brand">
+            <SwiftLogo size={32} />
+            <div>
+              <b>SwiftReceipts</b>
+              <small>RECEIPT MANAGEMENT PLATFORM</small>
+            </div>
+          </Link>
+          <nav className="landing-links">
+            <Link to="/features" className="text-link">Features</Link>
+            <Link to="/how-it-works" className="text-link">How it works</Link>
+            <Link to="/about" className="text-link">About</Link>
+            <Link to="/contact" className="text-link">Contact</Link>
+          </nav>
+          <div className="landing-nav-actions">
+            <Link to="/login" className="button secondary">Sign in</Link>
+            <Link to="/register" className="button primary">
+              Get started <ArrowRight size={15} />
+            </Link>
           </div>
-        </Link>
-        <div className="landing-nav-actions">
-          <Link to="/login" className="button secondary">
-            Sign in
-          </Link>
-          <Link to="/register" className="button primary">
-            Get started <ArrowRight size={15} />
-          </Link>
         </div>
       </header>
 
       <main className="landing-hero">
-        <div className="landing-badge">
-          <ShieldCheck size={14} /> Built for multi-organisation financial clarity
+        <div className="landing-hero-copy">
+          <div className="landing-badge">
+            <ShieldCheck size={14} /> Built for multi-organisation financial clarity
+          </div>
+          <h1>Receipts Made Simple. Business Made Smarter.</h1>
+          <p className="landing-sub">
+            Create, manage, and share professional receipts for your organisation from one simple platform.
+          </p>
+          <div className="landing-cta">
+            <Link to="/register" className="button primary">
+              Create organisation workspace <ArrowRight size={16} />
+            </Link>
+            <Link to="/login" className="button secondary">
+              Sign in to portal
+            </Link>
+          </div>
         </div>
-        <h1>Professional receipts for modern service businesses.</h1>
-        <p className="landing-sub">
-          Swift Receipt gives every business a dedicated workspace to record customer payments, generate A4 PDF
-          receipts, manage staff access, and share verified customer receipt links in seconds.
-        </p>
-        <div className="landing-cta">
-          <Link to="/register" className="button primary">
-            Create organisation workspace <ArrowRight size={16} />
-          </Link>
-          <Link to="/login" className="button secondary">
-            Sign in to portal
-          </Link>
+        <div className="showcase-wrap">
+          <div className="showcase-shell">
+            <div className="showcase-bar">
+              <div className="showcase-dots">
+                <span>
+                  <i /> Receipts · Activity
+                </span>
+              </div>
+              <div className="showcase-tabs">
+                <span className="showcase-tab active">Dashboard</span>
+                <span className="showcase-tab">Receipts</span>
+              </div>
+            </div>
+            <div className="showcase-grid">
+              <div className="showcase-workspace">
+                <div className="showcase-ws-head">
+                  <div>
+                    <b>Horizon Logistics</b>
+                    <small>Workspace · Active</small>
+                  </div>
+                </div>
+                <div className="showcase-metrics">
+                  <div>
+                    <small>Total receipts</small>
+                    <strong>1,247</strong>
+                  </div>
+                  <div>
+                    <small>Total value</small>
+                    <strong>GH₵84,250.00</strong>
+                  </div>
+                  <div>
+                    <small>Outstanding</small>
+                    <strong>GH₵12,400.00</strong>
+                  </div>
+                </div>
+                <div className="showcase-rows">
+                  <div className="showcase-row">
+                    <span>INV-2026-001</span>
+                    <span>Customer payment</span>
+                    <strong>GH₵1,250.00</strong>
+                  </div>
+                  <div className="showcase-row highlighted">
+                    <span>INV-2026-002</span>
+                    <span>Service completion</span>
+                    <strong>GH₵3,400.00</strong>
+                  </div>
+                  <div className="showcase-row">
+                    <span>INV-2026-003</span>
+                    <span>Consulting fee</span>
+                    <strong>GH₵875.00</strong>
+                  </div>
+                </div>
+              </div>
+              <div className="showcase-receipt">
+                <div className="showcase-rec-top">
+                  <div>
+                    <h4>Receipt INV-2026-002</h4>
+                    <small>Horizon Logistics · Paid</small>
+                  </div>
+                </div>
+                <div className="showcase-rec-rows">
+                  <div>
+                    <span>Commercial deep cleaning</span>
+                    <b>GH₵3,400.00</b>
+                  </div>
+                  <div>
+                    <span>Amount paid</span>
+                    <b>GH₵3,400.00</b>
+                  </div>
+                  <div>
+                    <span>Payment method</span>
+                    <b>Bank transfer</b>
+                  </div>
+                  <div>
+                    <span>Customer</span>
+                    <b>Accra Mall Holdings Ltd</b>
+                  </div>
+                </div>
+                <div className="showcase-rec-total">
+                  <span>Total</span>
+                  <b>GH₵3,400.00</b>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <section className="landing-grid" aria-label="Platform capabilities">
-          <article className="landing-card">
-            <div className="landing-icon">
+      </main>
+      <section className="landing-section">
+        <div className="section-intro">
+          <h2>Everything your organisation needs to manage receipts</h2>
+          <p>
+            Professional receipt generation, multi-organisation workspaces, and secure customer sharing — built for
+            businesses that value financial clarity.
+          </p>
+        </div>
+        <div className="cap-grid">
+          <div className="cap-card">
+            <div className="cap-icon">
               <FileCheck2 size={20} />
             </div>
-            <h3>Branded A4 PDF receipts</h3>
+            <h3>Professional receipt generation</h3>
             <p>
-              Issue clean, sequential receipts with your organisation’s logo, automatic balance tracking, and instant
-              download or print formatting.
+              Create branded A4 receipts with automatic numbering, balance tracking, and instant PDF export.
             </p>
-          </article>
-          <article className="landing-card">
-            <div className="landing-icon">
-              <Share2 size={20} />
-            </div>
-            <h3>Verified customer links</h3>
-            <p>
-              Share unguessable public receipt links via WhatsApp or email while keeping private records isolated and
-              revocable at any time.
-            </p>
-          </article>
-          <article className="landing-card">
-            <div className="landing-icon">
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
               <Building2 size={20} />
             </div>
-            <h3>Isolated organisation workspaces</h3>
+            <h3>Multi-organisation management</h3>
             <p>
-              Every registered business runs inside its own database-enforced workspace with owner settings, staff
-              roles, and independent receipt numbering.
+              Run multiple organisations from one account with independent workspaces and isolated data.
             </p>
-          </article>
-        </section>
-      </main>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <Share2 size={20} />
+            </div>
+            <h3>WhatsApp &amp; digital sharing</h3>
+            <p>
+              Share verified receipt links with customers via WhatsApp or email in seconds.
+            </p>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <Users size={20} />
+            </div>
+            <h3>Staff &amp; administrator management</h3>
+            <p>
+              Invite team members, assign roles, and control access to receipts and settings.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section">
+        <div className="section-intro">
+          <h2>How SwiftReceipts works</h2>
+          <p>Get your organisation up and running in three simple steps.</p>
+        </div>
+        <div className="steps-grid">
+          <div className="step-card">
+            <span className="step-num">01</span>
+            <h3>Create your organisation</h3>
+            <p>Register your business and set up your workspace with your details.</p>
+          </div>
+          <div className="step-card">
+            <span className="step-num">02</span>
+            <h3>Configure and invite staff</h3>
+            <p>Add your branding, configure receipt settings, and invite your team.</p>
+          </div>
+          <div className="step-card">
+            <span className="step-num">03</span>
+            <h3>Generate and share receipts</h3>
+            <p>Create professional receipts and share them with customers instantly.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section" style={{ borderTop: 'none' }}>
+        <div className="security-band">
+          <div className="security-inner">
+            <div className="eyebrow" style={{ color: '#5eead4' }}>
+              Built for trust and security
+            </div>
+            <h2>Your organisation’s data stays isolated and secure</h2>
+            <p>
+              Every organisation runs in its own database-enforced workspace with Row Level Security, staff role
+              permissions, and revocable customer links.
+            </p>
+            <div className="security-grid">
+              <div className="security-card">
+                <ShieldCheck size={20} />
+                <h3>Organisation isolation</h3>
+                <p>Database-enforced separation between workspaces.</p>
+              </div>
+              <div className="security-card">
+                <LockKeyhole size={20} />
+                <h3>Role-based access</h3>
+                <p>Staff and administrator permissions with clear boundaries.</p>
+              </div>
+              <div className="security-card">
+                <Activity size={20} />
+                <h3>Verified receipt links</h3>
+                <p>Unguessable public tokens that can be revoked at any time.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section" style={{ borderTop: 'none' }}>
+        <div className="section-intro">
+          <h2>Trusted by organisations of every kind</h2>
+          <p>
+            From small businesses to institutions, SwiftReceipts scales with your receipt management needs.
+          </p>
+        </div>
+        <div className="audience-grid">
+          <div className="audience-card">
+            <h3>Small businesses</h3>
+            <p>Simple receipt creation and tracking for growing teams.</p>
+          </div>
+          <div className="audience-card">
+            <h3>Companies &amp; institutions</h3>
+            <p>Multi-organisation workspaces with staff management.</p>
+          </div>
+          <div className="audience-card">
+            <h3>Schools &amp; hospitals</h3>
+            <p>Professional receipts for service-based organisations.</p>
+          </div>
+          <div className="audience-card">
+            <h3>Service professionals</h3>
+            <p>Branded receipts for consultants, cleaners, contractors.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="landing-section" style={{ borderTop: 'none', paddingBottom: 48 }}>
+        <div className="section-intro" style={{ maxWidth: 'none', textAlign: 'center' }}>
+          <h2>Ready to organise your receipts?</h2>
+          <p style={{ margin: '0 auto 24px', maxWidth: '560px' }}>
+            Join organisations that trust SwiftReceipts for their financial documentation.
+          </p>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 12 }}>
+          <Link to="/register" className="button primary">
+            Get started free <ArrowRight size={16} />
+          </Link>
+          <Link to="/login" className="button secondary">
+            Sign in
+          </Link>
+        </div>
+      </section>
 
       <footer className="landing-footer">
-        <span>© {new Date().getFullYear()} Swift Receipt · Financial record management</span>
-        <div>
-          <Link to="/login">Portal login</Link>
-          <Link to="/register">Register organisation</Link>
+        <div className="landing-footer-inner">
+          <div>
+            <div className="landing-brand" style={{ marginBottom: 10 }}>
+              <SwiftLogo size={32} />
+              <div>
+                <b>SwiftReceipts</b>
+                <small>RECEIPT MANAGEMENT PLATFORM</small>
+              </div>
+            </div>
+            <p style={{ margin: '0 0 14px', fontSize: '13px', color: 'var(--sr-text-muted)', lineHeight: '1.6' }}>
+              Receipts made simple. Business made smarter.
+            </p>
+          </div>
+          <div className="landing-footer-links">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <b style={{ fontSize: '13px', color: 'var(--sr-text)' }}>Platform</b>
+              <Link to="/features" style={{ color: 'inherit' }}>
+                Features
+              </Link>
+              <Link to="/how-it-works" style={{ color: 'inherit' }}>
+                How it works
+              </Link>
+              <Link to="/about" style={{ color: 'inherit' }}>
+                About
+              </Link>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <b style={{ fontSize: '13px', color: 'var(--sr-text)' }}>Company</b>
+              <Link to="/contact" style={{ color: 'inherit' }}>
+                Contact
+              </Link>
+              <Link to="#" style={{ color: 'inherit' }}>
+                Privacy Policy
+              </Link>
+              <Link to="#" style={{ color: 'inherit' }}>
+                Terms of Service
+              </Link>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <b style={{ fontSize: '13px', color: 'var(--sr-text)' }}>Resources</b>
+              <Link to="/login" style={{ color: 'inherit' }}>
+                Sign in
+              </Link>
+              <Link to="/register" style={{ color: 'inherit' }}>
+                Get started
+              </Link>
+            </div>
+          </div>
+          <div style={{ fontSize: '12px', color: 'var(--sr-text-muted)' }}>
+            © {new Date().getFullYear()} SwiftReceipts. All rights reserved.
+          </div>
         </div>
       </footer>
     </div>
-  )
+  );
 }
 
 function SuspendedWorkspace({
@@ -1122,8 +1376,11 @@ const fallbackNav = [
   ['Overview', '/dashboard', 'grid'],
   ['Create Receipt', '/receipts/new', 'plus'],
   ['All Receipts', '/receipts', 'list'],
-  ['Team & Staff', '/team', 'team'],
-  ['Settings', '/settings', 'settings'],
+  ['Customers', '/customers', 'users'],
+  ['Staff Management', '/team', 'team'],
+  ['Reports & Analytics', '/reports', 'activity'],
+  ['Organisation Settings', '/settings', 'settings'],
+  ['Help & Support', '/help', 'shield'],
 ]
 
 function Icon({ name, size = 18 }: { name: string; size?: number }) {
