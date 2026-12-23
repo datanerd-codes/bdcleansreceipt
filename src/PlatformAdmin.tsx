@@ -302,7 +302,7 @@ function AdminOverview({ admin }: { admin: PlatformAdminRecord }) {
       {error && <div className="alert">{error}</div>}
 
       {s && (
-        <div className="pa-stat-grid">
+        <div className="pa-stat-grid pa-stat-grid-4">
           <div className="stat-card">
             <div className="stat-icon">
               <Building2 size={17} />

@@ -153,6 +153,7 @@ function App() {
   const [supportEmail, setSupportEmail] = useState('support@swiftreceipt.app')
   const [menu, setMenu] = useState(false)
   const [authNotice, setAuthNotice] = useState('')
+  const [toasts, setToasts] = useState<Array<{ id: number; message: string; type?: 'error' }>>([])
   const loc = useLocation()
 
   useEffect(() => {
@@ -349,6 +350,12 @@ function App() {
     setPlatformAdmin(null)
   }
 
+  const showToast = (message: string, type?: 'error') => {
+    const id = Date.now()
+    setToasts((prev) => [...prev, { id, message, type }])
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000)
+  }
+
   if (boot) {
     return (
       <div className="center-screen boot-screen">
@@ -364,9 +371,10 @@ function App() {
   const defaultAuthedHome = isActiveAdmin ? '/platform-admin' : '/dashboard'
 
   return (
-    <Routes>
-      <Route path="/r/:token" element={<PublicReceipt />} />
-      <Route path="/public/:token" element={<PublicReceipt />} />
+    <>
+      <Routes>
+        <Route path="/r/:token" element={<PublicReceipt />} />
+        <Route path="/public/:token" element={<PublicReceipt />} />
 
       <Route
         path="/"
@@ -516,6 +524,15 @@ function App() {
         }
       />
     </Routes>
+    <div className="toast-stack">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast${t.type === 'error' ? ' error' : ''}`}>
+          {t.type === 'error' ? <X size={16} /> : <Check size={16} />}
+          {t.message}
+        </div>
+      ))}
+    </div>
+    </>
   )
 }
 
@@ -553,7 +570,7 @@ function LandingPage() {
           </div>
           <h1>Receipts Made Simple. Business Made Smarter.</h1>
           <p className="landing-sub">
-            Create, manage, and share professional receipts for your organisation from one simple platform.
+            Create, manage, and share professional receipts for your organisation from one secure platform.
           </p>
           <div className="landing-cta">
             <Link to="/register" className="button primary">
@@ -694,6 +711,42 @@ function LandingPage() {
             <h3>Staff &amp; administrator management</h3>
             <p>
               Invite team members, assign roles, and control access to receipts and settings.
+            </p>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <ShieldCheck size={20} />
+            </div>
+            <h3>Custom organisation branding</h3>
+            <p>
+              Upload your logo, set your business details, and personalise every receipt issued.
+            </p>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <FileText size={20} />
+            </div>
+            <h3>Receipt history &amp; tracking</h3>
+            <p>
+              Search, filter, and track every receipt with full audit history and status indicators.
+            </p>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <Activity size={20} />
+            </div>
+            <h3>Business analytics &amp; reporting</h3>
+            <p>
+              View receipt volumes, outstanding balances, and financial trends for your organisation.
+            </p>
+          </div>
+          <div className="cap-card">
+            <div className="cap-icon">
+              <LockKeyhole size={20} />
+            </div>
+            <h3>Secure organisational workspaces</h3>
+            <p>
+              Database-enforced isolation, role-based access, and revocable customer links.
             </p>
           </div>
         </div>
@@ -1481,7 +1534,7 @@ function Shell({
           <div className="user-card">
             <div className="avatar">{email[0]?.toUpperCase() || 'U'}</div>
             <div className="user-meta">
-              <b>{profile.role === 'owner' ? 'Business owner' : 'Staff member'}</b>
+              <b>{profile.role === 'owner' ? 'Workspace owner' : 'Staff member'}</b>
               <small>{email}</small>
             </div>
             <button className="icon-btn logout" aria-label="Log out" onClick={logout}>
@@ -1489,7 +1542,7 @@ function Shell({
             </button>
           </div>
           <div className="side-secure">
-            <ShieldCheck size={15} /> Swift Receipt · Isolated workspace
+            <ShieldCheck size={15} /> Isolated workspace
           </div>
         </div>
       </aside>
@@ -1606,7 +1659,7 @@ function Dashboard({
       <PageHead
         kicker={(settings.business_name || organisation?.name || 'OVERVIEW').toUpperCase()}
         title="Overview"
-        subtitle="A clear summary of your organisation’s service receipts and payments."
+        subtitle="A clear summary of your organisation's service receipts and payments."
         action={
           <Link className="button primary" to="/receipts/new">
             <Plus size={17} /> Create receipt
@@ -1614,11 +1667,27 @@ function Dashboard({
         }
       />
       {error && <div className="alert">{error}</div>}
-      <div className="stat-grid">
-        <Stat icon={<FileText />} label="Total receipts" value={`${rows.length}`} hint="All receipts issued" />
-        <Stat icon={<Activity />} label="Total amount recorded" value={money(totals.total)} hint="Service value recorded" />
-        <Stat icon={<Check />} label="Amount paid" value={money(totals.paid)} hint="Payments received" good />
-        <Stat icon={<Activity />} label="Outstanding balance" value={money(totals.due)} hint="Remaining balance" />
+      <div className="pa-stat-grid pa-stat-grid-4">
+        <div className="stat-card">
+          <span className="stat-label">Total receipts</span>
+          <strong>{rows.length}</strong>
+          <small>All receipts issued</small>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Total value recorded</span>
+          <strong>{money(totals.total)}</strong>
+          <small>Service value across all receipts</small>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Amount paid</span>
+          <strong className="good">{money(totals.paid)}</strong>
+          <small>Payments received</small>
+        </div>
+        <div className="stat-card">
+          <span className="stat-label">Outstanding balance</span>
+          <strong>{money(totals.due)}</strong>
+          <small>Remaining balance due</small>
+        </div>
       </div>
       <section className="panel recent-panel">
         <div className="panel-head">
@@ -1650,29 +1719,6 @@ function Dashboard({
         )}
       </section>
     </>
-  )
-}
-
-function Stat({
-  icon,
-  label,
-  value,
-  hint,
-  good,
-}: {
-  icon: React.ReactNode
-  label: string
-  value: string
-  hint: string
-  good?: boolean
-}) {
-  return (
-    <div className="stat-card">
-      <div className={`stat-icon ${good ? 'green' : ''}`}>{icon}</div>
-      <span className="stat-label">{label}</span>
-      <strong>{value}</strong>
-      <small>{hint}</small>
-    </div>
   )
 }
 
@@ -1985,7 +2031,7 @@ function Create({
           </Link>
         }
       />
-      <div className="form-layout">
+        <div className="create-studio">
         <div className="form-main">
           <div className="stepper">
             <div className={`step ${step === 1 ? 'current' : step > 1 ? 'done' : ''}`}>
@@ -2211,25 +2257,35 @@ function Create({
                   </div>
                   <strong>{money(total)}</strong>
                 </div>
-                <div className="receipt-preview-row">
-                  <span>Customer</span>
-                  <b>{data.customer_name || 'Customer name'}</b>
+                <div className="receipt-preview-body">
+                  <div className="receipt-preview-row">
+                    <span className="receipt-preview-label">Receipt number</span>
+                    <span className="receipt-preview-value">INV-2026-0001</span>
+                  </div>
+                  <div className="receipt-preview-row">
+                    <span className="receipt-preview-label">Customer</span>
+                    <span className="receipt-preview-value">{data.customer_name || 'Customer name'}</span>
+                  </div>
+                  <div className="receipt-preview-row">
+                    <span className="receipt-preview-label">Service</span>
+                    <span className="receipt-preview-value">{data.service_type}</span>
+                  </div>
+                  <div className="receipt-preview-row">
+                    <span className="receipt-preview-label">Description</span>
+                    <span className="receipt-preview-value">{data.service_description || 'Service description'}</span>
+                  </div>
+                  <div className="receipt-preview-row">
+                    <span className="receipt-preview-label">Amount paid</span>
+                    <span className="receipt-preview-value">{money(paid)}</span>
+                  </div>
+                  <div className="receipt-preview-row receipt-preview-row-balance">
+                    <span className="receipt-preview-label">Balance due</span>
+                    <span className="receipt-preview-value">{money(balance >= 0 ? balance : 0)}</span>
+                  </div>
                 </div>
-                <div className="receipt-preview-row">
-                  <span>Service</span>
-                  <b>{data.service_type}</b>
-                </div>
-                <div className="receipt-preview-row">
-                  <span>Description</span>
-                  <b>{data.service_description || 'Service description'}</b>
-                </div>
-                <div className="receipt-preview-row">
-                  <span>Paid</span>
-                  <b>{money(paid)}</b>
-                </div>
-                <div className="receipt-preview-row preview-balance">
-                  <span>Balance due</span>
-                  <b>{money(balance >= 0 ? balance : 0)}</b>
+                <div className="receipt-preview-foot">
+                  <span className="receipt-preview-small">Payment method: {data.payment_method}</span>
+                  <span className="receipt-preview-small">Status: {total ? statusFor(total, paid) : 'Unpaid'}</span>
                 </div>
               </article>
               <div className="form-footer">
