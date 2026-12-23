@@ -16,6 +16,7 @@ Each registered business operates inside its own isolated workspace with indepen
 1. Review and apply the SQL migrations in `supabase/migrations/` in chronological order in the Supabase SQL Editor (or via `supabase db push`), ending with:
    - `supabase/migrations/202612110006_fix_profiles_rls_recursion.sql`
    - `supabase/migrations/202612160001_swift_receipt_platform.sql`
+   - `supabase/migrations/202612230001_register_organisation_v2.sql`
 2. Applying `202612160001_swift_receipt_platform.sql` preserves any existing Baiden Cleans owner, staff, `business_settings`, receipts, and `BC-YYYY-NNNN` numbering sequence under the first `organisations` record (`slug = 'baiden-cleans'`), while enabling multi-organisation workspaces and platform administration.
 
 ## Deploy Supabase Edge Functions

@@ -211,10 +211,11 @@ function App() {
             : 'Services'
         const pendingOwnerName =
           typeof u.user_metadata?.full_name === 'string' ? u.user_metadata.full_name : u.email || 'Owner'
-        const regRes = await supabase.rpc('register_organisation', {
+        const regRes = await supabase.rpc('register_organisation_v2', {
           p_org_name: pendingOrgName,
           p_org_type: pendingOrgType,
           p_owner_name: pendingOwnerName,
+          p_email: u.email || '',
         })
         if (!regRes.error) {
           const reloaded = await supabase
@@ -1282,24 +1283,27 @@ function Register() {
       return
     }
 
+    const { error: regErr } = await supabase.rpc('register_organisation_v2', {
+      p_org_name: orgName.trim(),
+      p_org_type: orgType,
+      p_owner_name: ownerName.trim(),
+      p_email: email.trim().toLowerCase(),
+    })
+
+    if (regErr) {
+      setError(regErr.message)
+      setLoading(false)
+      return
+    }
+
     if (signUpData.session) {
-      const { error: regErr } = await supabase.rpc('register_organisation', {
-        p_org_name: orgName.trim(),
-        p_org_type: orgType,
-        p_owner_name: ownerName.trim(),
-      })
-      if (regErr) {
-        setError(regErr.message)
-        setLoading(false)
-        return
-      }
       window.location.assign('/dashboard')
       return
     }
 
     setLoading(false)
     setNotice(
-      'Account created! Check your email to confirm your address, then sign in to finish opening your Swift Receipt workspace.'
+      'Account created! Check your email to confirm your address, then sign in to open your Swift Receipt workspace.'
     )
   }
 
