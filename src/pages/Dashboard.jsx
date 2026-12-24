@@ -35,7 +35,7 @@ import { formatDate, formatDateTime, getGreeting } from '../utils/date'
 import Badge from '../components/common/Badge'
 import LoadingState from '../components/common/LoadingState'
 
-const CHART_COLORS = ['#0F172A', '#B4833E', '#0F766E', '#334155', '#64748B', '#D97706']
+const CHART_COLORS = ['#0A2E57', '#AF6F1F', '#0F766E', '#16467D', '#64748B', '#CB8C37']
 
 export default function Dashboard() {
   const { profile, canRecordPayment } = useAuth()
@@ -91,33 +91,33 @@ export default function Dashboard() {
       label: 'Outstanding Payments',
       value: formatCurrency(metrics.outstandingPayments, currency),
       icon: TrendingUp,
-      tone: 'text-amber-700 bg-amber-50 border-amber-200',
+      tone: 'text-[#8f5815] bg-[#fcf7ef] border-[#eed4ad]',
     },
     {
       label: 'Total Transactions',
       value: String(metrics.totalTransactions ?? 0),
       icon: ArrowLeftRight,
-      tone: 'text-slate-700 bg-slate-100 border-slate-200',
+      tone: 'text-[#0A2E57] bg-[#f0f4f9] border-[#dce6f2]',
     },
     {
       label: 'Total Receipts Issued',
       value: String(metrics.totalReceiptsIssued ?? 0),
       icon: FileText,
-      tone: 'text-sky-700 bg-sky-50 border-sky-200',
+      tone: 'text-[#113a69] bg-[#f0f4f9] border-[#dce6f2]',
     },
     {
       label: 'Total Clients',
       value: String(metrics.allClientsCount ?? 0),
       sub: rangePreset !== 'all' ? `${metrics.totalClients ?? 0} in period` : null,
       icon: Users,
-      tone: 'text-indigo-700 bg-indigo-50 border-indigo-200',
+      tone: 'text-[#8f5815] bg-[#fcf7ef] border-[#eed4ad]',
     },
     {
       label: 'Active Properties',
       value: String(metrics.activeProperties ?? 0),
       sub: `${metrics.totalPropertiesCount ?? 0} total listed`,
       icon: Building2,
-      tone: 'text-slate-700 bg-slate-100 border-slate-200',
+      tone: 'text-[#0A2E57] bg-[#f0f4f9] border-[#dce6f2]',
     },
   ]
 
@@ -167,9 +167,9 @@ export default function Dashboard() {
             <button
               type="button"
               onClick={() => navigate('/payments?new=1')}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#0A2E57] px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-[#0D3A6E]"
             >
-              <FilePlus2 className="h-4 w-4" />
+              <FilePlus2 className="h-4 w-4 text-[#CB8C37]" />
               Create Receipt
             </button>
           )}
@@ -221,7 +221,7 @@ export default function Dashboard() {
                 />
                 <Tooltip formatter={(v) => formatCurrency(v, currency)} />
                 <Bar dataKey="agreed" name="Agreed Volume" fill="#cbd5e1" radius={[3, 3, 0, 0]} />
-                <Bar dataKey="collected" name="Revenue Collected" fill="#0f172a" radius={[3, 3, 0, 0]} />
+                <Bar dataKey="collected" name="Revenue Collected" fill="#0A2E57" radius={[3, 3, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -247,8 +247,8 @@ export default function Dashboard() {
                     outerRadius={82}
                     paddingAngle={3}
                   >
-                    <Cell fill="#0f766e" />
-                    <Cell fill="#b4833e" />
+                    <Cell fill="#0A2E57" />
+                    <Cell fill="#AF6F1F" />
                   </Pie>
                   <Tooltip formatter={(v) => formatCurrency(v, currency)} />
                 </PieChart>
@@ -261,11 +261,11 @@ export default function Dashboard() {
           </div>
           <div className="mt-2 flex justify-center gap-6 text-xs">
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-teal-700" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#0A2E57]" />
               <span className="text-slate-600">Collected</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#b4833e]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#AF6F1F]" />
               <span className="text-slate-600">Outstanding</span>
             </div>
           </div>
@@ -291,9 +291,9 @@ export default function Dashboard() {
                   type="monotone"
                   dataKey="collected"
                   name="Collected"
-                  stroke="#b4833e"
-                  fill="#fbf8f1"
-                  strokeWidth={2}
+                  stroke="#AF6F1F"
+                  fill="#fcf7ef"
+                  strokeWidth={2.5}
                 />
               </AreaChart>
             </ResponsiveContainer>

@@ -1,14 +1,26 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, ArrowLeft, Eye, EyeOff, LoaderCircle, LockKeyhole, Mail } from 'lucide-react'
-import BrandLogo from '../components/common/BrandLogo'
+import {
+  AlertCircle,
+  ArrowLeft,
+  Building2,
+  Eye,
+  EyeOff,
+  FileCheck2,
+  LoaderCircle,
+  LockKeyhole,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react'
 import { useAuth } from '../contexts/AuthContext'
+import { useCompany } from '../contexts/CompanyContext'
 import { useToast } from '../contexts/ToastContext'
 import { sendPasswordReset, signInWithEmail } from '../services/authService'
 import { configurationDiagnostic, configured, getRememberSessionPreference } from '../services/supabase'
 
 export default function Login() {
   const { authError, user, isActive, signOut } = useAuth()
+  const { logoUrl } = useCompany()
   const toast = useToast()
   const navigate = useNavigate()
 
@@ -20,6 +32,8 @@ export default function Login() {
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
   const [resetSent, setResetSent] = useState(false)
+
+  const landingLogo = logoUrl || '/brand/brilla-logo.jpg'
 
   const handleLogin = async (e) => {
     e.preventDefault()
@@ -59,36 +73,83 @@ export default function Login() {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-950">
-      {/* Left Brand Panel */}
-      <div className="hidden w-1/2 flex-col justify-between border-r border-slate-800 bg-slate-950 p-12 text-white lg:flex">
-        <BrandLogo size="lg" dark />
+    <div className="flex min-h-screen bg-[#0A2E57]">
+      {/* Left Brand Showcase Panel */}
+      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r border-white/10 bg-[#0A2E57] p-12 text-white lg:flex">
+        {/* Subtle architectural accent lines */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-[#AF6F1F]/10 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-white/5 blur-3xl"
+        />
 
-        <div className="max-w-md space-y-5">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
-            Internal Real Estate Operations
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight text-white">
-            BrillaAgency Financial & Transaction Management
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-400">
-            Centralised control for property portfolios, client transactions, verified payment
-            ledgers, automated receipt numbering, and executive financial reporting.
-          </p>
+        <div className="relative z-10 flex items-center justify-between">
+          <span className="inline-flex items-center gap-2 rounded-full border border-[#AF6F1F]/40 bg-[#AF6F1F]/15 px-3.5 py-1 text-xs font-semibold tracking-wide text-[#f7ebd8]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#cb8c37]" />
+            BrillaAgency Internal Portal
+          </span>
         </div>
 
-        <p className="text-xs text-slate-500">
-          Authorised BrillaAgency personnel only. Public registration is disabled.
+        {/* Centerpiece Landing Logo Card */}
+        <div className="relative z-10 my-auto flex flex-col items-start gap-7">
+          <div className="rounded-2xl border-2 border-[#AF6F1F]/35 bg-white p-6 shadow-2xl">
+            <img
+              src={landingLogo}
+              alt="BrillaAgency — Rooms & Hostels"
+              className="h-44 w-44 object-contain sm:h-48 sm:w-48"
+            />
+          </div>
+
+          <div className="max-w-md space-y-3">
+            <h1 className="text-3xl font-bold tracking-tight text-white">
+              Real Estate Financial & Transaction Control
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-200/85">
+              Unified workspace for BrillaAgency rooms, hostels, property sales, client payment
+              ledgers, automated receipt numbering, and financial reporting.
+            </p>
+          </div>
+
+          <div className="grid w-full max-w-md grid-cols-2 gap-3 pt-1">
+            <div className="rounded-lg border border-white/10 bg-white/5 p-3.5">
+              <Building2 className="h-4 w-4 text-[#cb8c37]" />
+              <p className="mt-2 text-xs font-semibold text-white">Portfolio & Rentals</p>
+              <p className="mt-0.5 text-[11px] text-slate-300/80">
+                Track rooms, hostels, leases & sales
+              </p>
+            </div>
+            <div className="rounded-lg border border-white/10 bg-white/5 p-3.5">
+              <FileCheck2 className="h-4 w-4 text-[#cb8c37]" />
+              <p className="mt-2 text-xs font-semibold text-white">Verified Receipts</p>
+              <p className="mt-0.5 text-[11px] text-slate-300/80">
+                Watermarked PDFs & sequential IDs
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <p className="relative z-10 text-xs text-slate-300/70">
+          Authorised BrillaAgency staff only • Public registration is disabled.
         </p>
       </div>
 
       {/* Right Sign-in Form */}
-      <div className="flex flex-1 items-center justify-center bg-slate-50 px-5 py-10">
-        <div className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
-          <div className="mb-6 lg:hidden">
-            <BrandLogo size="md" />
+      <div className="flex flex-1 flex-col items-center justify-center bg-[#f6f8fb] px-5 py-10">
+        {/* Mobile Logo Showcase */}
+        <div className="mb-6 flex flex-col items-center lg:hidden">
+          <div className="rounded-xl border border-[#dce6f2] bg-white p-3.5 shadow-sm">
+            <img
+              src={landingLogo}
+              alt="BrillaAgency — Rooms & Hostels"
+              className="h-28 w-28 object-contain"
+            />
           </div>
+        </div>
 
+        <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-7 shadow-sm sm:p-9">
           {!configured && (
             <div className="mb-5 flex items-start gap-2.5 rounded-md border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
@@ -111,10 +172,13 @@ export default function Login() {
 
           {mode === 'login' ? (
             <>
-              <div className="mb-6">
-                <h2 className="text-xl font-bold text-slate-900">Staff Sign In</h2>
+              <div className="mb-6 border-b border-slate-100 pb-4">
+                <p className="text-[11px] font-bold uppercase tracking-widest text-[#AF6F1F]">
+                  BrillaAgency Workspace
+                </p>
+                <h2 className="mt-1 text-xl font-bold text-[#0A2E57]">Staff Sign In</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Access the BrillaAgency Real Estate Management System
+                  Sign in with your assigned BrillaAgency staff credentials
                 </p>
               </div>
 
@@ -127,7 +191,7 @@ export default function Login() {
 
               <form onSubmit={handleLogin} className="space-y-4">
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-[#0A2E57]">
                     Email Address
                   </label>
                   <div className="relative">
@@ -138,14 +202,14 @@ export default function Login() {
                       autoComplete="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@brillaagency.com"
-                      className="w-full rounded-md border border-slate-300 py-2 pl-9 pr-3 text-slate-900 focus:border-slate-900 focus:outline-none"
+                      placeholder="brillaagency@gmail.com"
+                      className="w-full rounded-md border border-slate-300 py-2.5 pl-9 pr-3 text-slate-900 focus:border-[#0A2E57] focus:outline-none focus:ring-1 focus:ring-[#0A2E57]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                  <label className="mb-1.5 block text-xs font-semibold text-[#0A2E57]">
                     Password
                   </label>
                   <div className="relative">
@@ -157,12 +221,12 @@ export default function Login() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full rounded-md border border-slate-300 py-2 pl-9 pr-10 text-slate-900 focus:border-slate-900 focus:outline-none"
+                      className="w-full rounded-md border border-slate-300 py-2.5 pl-9 pr-10 text-slate-900 focus:border-[#0A2E57] focus:outline-none focus:ring-1 focus:ring-[#0A2E57]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-2 rounded p-0.5 text-slate-400 hover:text-slate-700"
+                      className="absolute right-2.5 top-2.5 rounded p-0.5 text-slate-400 hover:text-[#0A2E57]"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -176,7 +240,7 @@ export default function Login() {
                       type="checkbox"
                       checked={remember}
                       onChange={(e) => setRemember(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-[#0A2E57] focus:ring-[#0A2E57]"
                     />
                     Remember session
                   </label>
@@ -188,7 +252,7 @@ export default function Login() {
                       setResetSent(false)
                       setMode('forgot')
                     }}
-                    className="text-xs font-semibold text-slate-700 hover:text-slate-900 hover:underline"
+                    className="text-xs font-semibold text-[#8f5815] hover:text-[#AF6F1F] hover:underline"
                   >
                     Forgot password?
                   </button>
@@ -197,10 +261,10 @@ export default function Login() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                  className="flex w-full items-center justify-center gap-2 rounded-md bg-[#0A2E57] px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#0D3A6E] disabled:opacity-60"
                 >
                   {submitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                  Sign In
+                  Sign In to Dashboard
                 </button>
               </form>
             </>
@@ -212,13 +276,13 @@ export default function Login() {
                   setErrorMsg('')
                   setMode('login')
                 }}
-                className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-slate-900"
+                className="mb-4 inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 hover:text-[#0A2E57]"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 Back to Sign In
               </button>
 
-              <h2 className="text-xl font-bold text-slate-900">Reset Password</h2>
+              <h2 className="text-xl font-bold text-[#0A2E57]">Reset Password</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Enter your BrillaAgency email to receive a password recovery link.
               </p>
@@ -237,7 +301,7 @@ export default function Login() {
               ) : (
                 <form onSubmit={handleReset} className="mt-5 space-y-4">
                   <div>
-                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                    <label className="mb-1.5 block text-xs font-semibold text-[#0A2E57]">
                       Staff Email Address
                     </label>
                     <input
@@ -245,14 +309,14 @@ export default function Login() {
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@brillaagency.com"
-                      className="w-full rounded-md border border-slate-300 px-3 py-2 text-slate-900 focus:border-slate-900 focus:outline-none"
+                      placeholder="brillaagency@gmail.com"
+                      className="w-full rounded-md border border-slate-300 px-3 py-2.5 text-slate-900 focus:border-[#0A2E57] focus:outline-none"
                     />
                   </div>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                    className="flex w-full items-center justify-center gap-2 rounded-md bg-[#0A2E57] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0D3A6E] disabled:opacity-60"
                   >
                     {submitting && <LoaderCircle className="h-4 w-4 animate-spin" />}
                     Send Recovery Link

@@ -286,7 +286,7 @@ export default function Reports() {
                     <XAxis dataKey="month" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => formatCompactCurrency(v, currency)} />
                     <Tooltip formatter={(v) => formatCurrency(v, currency)} />
-                    <Bar dataKey="revenue" name="Revenue" fill="#0f172a" radius={[3, 3, 0, 0]} />
+                    <Bar dataKey="revenue" name="Revenue" fill="#0A2E57" radius={[3, 3, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

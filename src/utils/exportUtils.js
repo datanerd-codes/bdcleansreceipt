@@ -27,10 +27,10 @@ export async function exportReportPdf({
   const margin = 14
   const contentW = pageW - margin * 2
 
-  const logoAsset = await loadImageAsPngDataUrl(company.logo_url || '/brand/brilla-mark.svg', 300)
+  const logoAsset = await loadImageAsPngDataUrl(company.logo_url || '/brand/brilla-logo.jpg', 300)
 
   // Header
-  doc.setFillColor(15, 23, 42)
+  doc.setFillColor(10, 46, 87)
   doc.rect(0, 0, pageW, 4, 'F')
 
   if (logoAsset) {
@@ -43,7 +43,7 @@ export async function exportReportPdf({
   const textX = logoAsset ? margin + 30 : margin
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(14)
-  doc.setTextColor(15, 23, 42)
+  doc.setTextColor(10, 46, 87)
   doc.text(`${company.company_name || 'BrillaAgency'} — ${title}`, textX, 15)
 
   doc.setFont('helvetica', 'normal')
@@ -65,7 +65,7 @@ export async function exportReportPdf({
       doc.text(String(item.label), x + 3, y + 5.5)
       doc.setFont('helvetica', 'bold')
       doc.setFontSize(10)
-      doc.setTextColor(15, 23, 42)
+      doc.setTextColor(10, 46, 87)
       doc.text(String(item.value), x + 3, y + 11.5)
     })
     y += 21
@@ -74,7 +74,7 @@ export async function exportReportPdf({
   // Table header
   const colW = contentW / Math.max(1, columns.length)
   const drawTableHeader = (topY) => {
-    doc.setFillColor(15, 23, 42)
+    doc.setFillColor(10, 46, 87)
     doc.rect(margin, topY, contentW, 8, 'F')
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8)

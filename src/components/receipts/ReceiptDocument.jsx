@@ -4,10 +4,10 @@ import { formatDate, formatDateTime } from '../../utils/date'
 export default function ReceiptDocument({ receipt, company = {} }) {
   if (!receipt) return null
 
-  const logoSrc = company.logo_url || '/brand/brilla-mark.svg'
+  const logoSrc = company.logo_url || '/brand/brilla-logo.jpg'
   const currency = company.currency || 'GHS'
-  const brandColor = company.brand_color || '#0F172A'
-  const accentColor = company.accent_color || '#B4833E'
+  const brandColor = company.brand_color || '#0A2E57'
+  const accentColor = company.accent_color || '#AF6F1F'
   const watermarkOpacity = Math.min(0.25, Math.max(0.03, Number(company.watermark_opacity ?? 0.08)))
 
   return (
@@ -21,7 +21,7 @@ export default function ReceiptDocument({ receipt, company = {} }) {
           src={logoSrc}
           alt=""
           style={{ opacity: watermarkOpacity }}
-          className="h-72 w-72 select-none object-contain"
+          className="h-72 w-72 select-none object-contain mix-blend-multiply"
         />
       </div>
 

@@ -9,7 +9,7 @@ export default function BrandLogo({ size = 'md', showName = true, dark = false }
     <div className="flex items-center gap-2.5">
       <div
         className={`${boxSize} flex shrink-0 items-center justify-center overflow-hidden rounded-md border ${
-          dark ? 'border-white/15 bg-white/10' : 'border-slate-200 bg-white'
+          dark ? 'border-white/20 bg-white' : 'border-[#dce6f2] bg-white'
         }`}
       >
         <img
@@ -21,14 +21,14 @@ export default function BrandLogo({ size = 'md', showName = true, dark = false }
       {showName && (
         <div className="min-w-0">
           <p
-            className={`truncate text-sm font-semibold tracking-tight ${
-              dark ? 'text-white' : 'text-slate-900'
+            className={`truncate text-sm font-bold tracking-tight ${
+              dark ? 'text-white' : 'text-[#0A2E57]'
             }`}
           >
             {company.company_name || 'BrillaAgency'}
           </p>
-          <p className={`truncate text-[11px] ${dark ? 'text-slate-400' : 'text-slate-500'}`}>
-            Real Estate Finance
+          <p className={`truncate text-[11px] font-medium ${dark ? 'text-[#CB8C37]' : 'text-[#AF6F1F]'}`}>
+            Rooms & Hostels
           </p>
         </div>
       )}

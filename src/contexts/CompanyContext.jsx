@@ -31,8 +31,8 @@ export function CompanyProvider({ children }) {
 
   useEffect(() => {
     if (typeof document === 'undefined') return
-    document.documentElement.style.setProperty('--brand-primary', company.brand_color || '#0F172A')
-    document.documentElement.style.setProperty('--brand-accent', company.accent_color || '#B4833E')
+    document.documentElement.style.setProperty('--brand-primary', company.brand_color || '#0A2E57')
+    document.documentElement.style.setProperty('--brand-accent', company.accent_color || '#AF6F1F')
   }, [company.brand_color, company.accent_color])
 
   return (
@@ -42,7 +42,7 @@ export function CompanyProvider({ children }) {
         setCompany,
         loading,
         refreshCompany,
-        logoUrl: company.logo_url || '/brand/brilla-mark.svg',
+        logoUrl: company.logo_url || '/brand/brilla-logo.jpg',
       }}
     >
       {children}

@@ -79,7 +79,7 @@ export default function Settings() {
     }
   }
 
-  const activeLogo = form.logo_url || '/brand/brilla-mark.svg'
+  const activeLogo = form.logo_url || '/brand/brilla-logo.jpg'
 
   return (
     <div className="space-y-6">
@@ -155,12 +155,12 @@ export default function Settings() {
             </div>
 
             {/* Mini Live Watermark Preview */}
-            <div className="relative mt-4 flex h-32 items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-slate-50/70">
+            <div className="relative mt-4 flex h-32 items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-white">
               <img
                 src={activeLogo}
                 alt=""
                 style={{ opacity: Number(form.watermark_opacity ?? 0.08) }}
-                className="h-24 w-24 object-contain"
+                className="h-24 w-24 object-contain mix-blend-multiply"
               />
               <span className="relative z-10 text-[11px] font-semibold uppercase tracking-widest text-slate-500">
                 Receipt Watermark Preview
@@ -308,13 +308,13 @@ export default function Settings() {
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    value={form.brand_color || '#0F172A'}
+                    value={form.brand_color || '#0A2E57'}
                     onChange={(e) => setForm({ ...form, brand_color: e.target.value })}
                     className="h-9 w-12 cursor-pointer rounded border border-slate-300"
                   />
                   <input
                     type="text"
-                    value={form.brand_color || '#0F172A'}
+                    value={form.brand_color || '#0A2E57'}
                     onChange={(e) => setForm({ ...form, brand_color: e.target.value })}
                     className="flex-1 rounded-md border border-slate-300 px-3 py-2 font-mono text-xs"
                   />
@@ -325,13 +325,13 @@ export default function Settings() {
                 <div className="flex items-center gap-2">
                   <input
                     type="color"
-                    value={form.accent_color || '#B4833E'}
+                    value={form.accent_color || '#AF6F1F'}
                     onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
                     className="h-9 w-12 cursor-pointer rounded border border-slate-300"
                   />
                   <input
                     type="text"
-                    value={form.accent_color || '#B4833E'}
+                    value={form.accent_color || '#AF6F1F'}
                     onChange={(e) => setForm({ ...form, accent_color: e.target.value })}
                     className="flex-1 rounded-md border border-slate-300 px-3 py-2 font-mono text-xs"
                   />

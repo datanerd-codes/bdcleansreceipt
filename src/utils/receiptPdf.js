@@ -16,7 +16,7 @@ function hexToRgb(hex, fallback = [15, 23, 42]) {
  * Loads any image URL (PNG, JPG, WebP, or SVG) into a crisp PNG data URL + dimensions
  * so jsPDF can embed both the header logo and centered watermark reliably.
  */
-export async function loadImageAsPngDataUrl(src, maxDim = 420) {
+export async function loadImageAsPngDataUrl(src, maxDim = 420, removeWhiteBg = false) {
   if (!src) return null
   return new Promise((resolve) => {
     const img = new Image()
@@ -35,6 +35,16 @@ export async function loadImageAsPngDataUrl(src, maxDim = 420) {
           return
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+        if (removeWhiteBg) {
+          const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+          const d = imgData.data
+          for (let i = 0; i < d.length; i += 4) {
+            if (d[i] > 235 && d[i + 1] > 235 && d[i + 2] > 235) {
+              d[i + 3] = 0
+            }
+          }
+          ctx.putImageData(imgData, 0, 0)
+        }
         resolve({
           dataUrl: canvas.toDataURL('image/png'),
           width: canvas.width,
@@ -60,21 +70,22 @@ export async function createReceiptPdf(receipt, company = {}) {
   const margin = 16
   const contentW = pageW - margin * 2
 
-  const primaryRgb = hexToRgb(company.brand_color, [15, 23, 42])
-  const accentRgb = hexToRgb(company.accent_color, [180, 131, 62])
+  const primaryRgb = hexToRgb(company.brand_color, [10, 46, 87])
+  const accentRgb = hexToRgb(company.accent_color, [175, 111, 31])
   const currency = company.currency || 'GHS'
-  const logoSrc = company.logo_url || '/brand/brilla-mark.svg'
-  const logoAsset = await loadImageAsPngDataUrl(logoSrc, 500)
+  const logoSrc = company.logo_url || '/brand/brilla-logo.jpg'
+  const logoAsset = await loadImageAsPngDataUrl(logoSrc, 500, false)
+  const watermarkAsset = await loadImageAsPngDataUrl(logoSrc, 500, true)
   const signatureAsset = company.signature_url
-    ? await loadImageAsPngDataUrl(company.signature_url, 400)
+    ? await loadImageAsPngDataUrl(company.signature_url, 400, true)
     : null
 
   // 1. Subtle centered watermark from the company logo
-  if (logoAsset) {
+  if (watermarkAsset) {
     try {
       const wmOpacity = Math.min(0.25, Math.max(0.04, Number(company.watermark_opacity ?? 0.08)))
       const maxWm = 92
-      const ratio = logoAsset.width / logoAsset.height
+      const ratio = watermarkAsset.width / watermarkAsset.height
       const wmW = ratio >= 1 ? maxWm : maxWm * ratio
       const wmH = ratio >= 1 ? maxWm / ratio : maxWm
       const wmX = (pageW - wmW) / 2
@@ -83,7 +94,7 @@ export async function createReceiptPdf(receipt, company = {}) {
       if (typeof doc.GState === 'function') {
         doc.saveGraphicsState()
         doc.setGState(new doc.GState({ opacity: wmOpacity }))
-        doc.addImage(logoAsset.dataUrl, 'PNG', wmX, wmY, wmW, wmH)
+        doc.addImage(watermarkAsset.dataUrl, 'PNG', wmX, wmY, wmW, wmH)
         doc.restoreGraphicsState()
       }
     } catch {
